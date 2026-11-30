@@ -687,6 +687,8 @@
     var y = window.scrollY;
     app.replaceChildren(view);
     Array.prototype.forEach.call(document.querySelectorAll("#nav a"), function (a) { a.classList.toggle("on", a.getAttribute("data-r") === (r === "module" ? "roadmap" : r)); });
+    var more = document.getElementById("more");
+    if (more) { if (keepFocus !== true) more.removeAttribute("open"); more.classList.toggle("on", !!more.querySelector("a.on")); }
     refreshChrome();
     if (keepFocus === true) window.scrollTo(0, y); else { window.scrollTo(0, 0); app.focus({ preventScroll: true }); }
   }

@@ -77,3 +77,8 @@ button.on.bad{background:var(--bad);color:#fff}
 .callout.fail{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent)}
 .card.start{border-color:var(--acc);background:var(--acc2)}
 details.card summary{cursor:pointer;font-weight:600}
+.more{position:relative}.more summary{list-style:none;cursor:pointer;padding:6px 10px;border-radius:8px;color:var(--mute);font-size:14px}
+.more summary::-webkit-details-marker{display:none}.more summary::after{content:" \25BE"}
+.more[open] summary,.more.on summary,.more summary:hover{background:var(--acc2);color:var(--acc)}
+.more .menu{position:absolute;left:0;top:100%;margin-top:4px;min-width:190px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px;display:flex;flex-direction:column;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:10}
+.more .menu a{display:block}
