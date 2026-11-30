@@ -357,29 +357,45 @@
   function viewSettings() {
     var d = h("input", { type: "date", value: S.start, "aria-label": "Plan start date" });
     d.addEventListener("change", function () { if (d.value) { S.start = d.value; save(); render(true); } });
+    var status = h("p", { class: "muted", role: "status" }, "");
+    function say(t) { status.textContent = t; }
+    function restore(text) {
+      try { var o = JSON.parse(text); if (typeof o !== "object" || !o) throw new Error("bad"); S = Object.assign(blank(), o); save(); render(); }
+      catch (e) { say("That does not look like a valid backup."); }
+    }
     var fileIn = h("input", { type: "file", accept: "application/json", style: "display:none" });
     fileIn.addEventListener("change", function () {
       var f = fileIn.files[0]; if (!f) return;
-      var r = new FileReader();
-      r.onload = function () {
-        try { var o = JSON.parse(r.result); S = Object.assign(blank(), o); save(); render(); } catch (e) { alert("That file is not a valid backup."); }
-      };
-      r.readAsText(f);
+      var r = new FileReader(); r.onload = function () { restore(r.result); }; r.readAsText(f);
     });
+    var paste = h("textarea", { "aria-label": "Paste a backup here", placeholder: "Paste a copied backup here, then press Restore" });
+    var armed = false;
+    var resetBtn = h("button", { class: "bad", onclick: function () {
+      if (!armed) { armed = true; resetBtn.textContent = "Click again to delete all progress"; return; }
+      S = blank(); save(); render();
+    } }, "Reset all progress");
     return h("div", {},
       h("h1", {}, "Your data"),
-      memoryOnly ? h("div", { class: "card" }, "This browser blocked storage, so progress will be lost when you close the tab. Export a backup before you leave.") : null,
+      memoryOnly ? h("div", { class: "card" }, "This browser blocked storage, so progress will be lost when you close the tab. Copy a backup before you leave.") : null,
       h("div", { class: "card" }, h("h3", {}, "Plan start date"), h("p", { class: "muted" }, "Sets which week is highlighted on the roadmap."), d),
       h("div", { class: "card" }, h("h3", {}, "Backup"),
-        h("p", { class: "muted" }, "Progress lives in this browser. Export it to keep a copy or move to another device."),
+        h("p", { class: "muted" }, "Progress lives in this browser. Keep a copy, or move it to another device."),
         h("div", { class: "row", style: "justify-content:flex-start" },
           h("button", { onclick: function () {
-            var a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(S, null, 1)], { type: "application/json" })), download: "fde-journey-progress-" + today() + ".json" });
-            document.body.appendChild(a); a.click(); a.remove();
-          } }, "Export JSON"),
-          h("button", { onclick: function () { fileIn.click(); } }, "Import JSON"), fileIn)),
-      h("div", { class: "card" }, h("h3", {}, "Reset"),
-        h("button", { class: "bad", onclick: function () { if (confirm("Delete all progress in this browser?")) { S = blank(); save(); render(); } } }, "Reset all progress")));
+            var text = JSON.stringify(S, null, 1);
+            try { navigator.clipboard.writeText(text).then(function () { say("Backup copied to the clipboard."); }, function () { say("Copy was blocked here. Use Export file instead."); }); }
+            catch (e) { say("Copy was blocked here. Use Export file instead."); }
+          } }, "Copy backup"),
+          h("button", { onclick: function () {
+            try {
+              var a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(S, null, 1)], { type: "application/json" })), download: "fde-journey-progress-" + today() + ".json" });
+              document.body.appendChild(a); a.click(); a.remove(); say("If nothing downloaded, use Copy backup instead.");
+            } catch (e) { say("Export was blocked here. Use Copy backup instead."); }
+          } }, "Export file"),
+          h("button", { onclick: function () { fileIn.click(); } }, "Import file"), fileIn),
+        h("div", { style: "margin-top:10px" }, paste, h("div", { class: "row", style: "justify-content:flex-start" }, h("button", { onclick: function () { restore(paste.value); } }, "Restore from pasted backup"))),
+        status),
+      h("div", { class: "card" }, h("h3", {}, "Reset"), resetBtn));
   }
 
   // ---------- router ----------
