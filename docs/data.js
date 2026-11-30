@@ -406,4 +406,377 @@ window.MODULES = [
   ]
  }
 ];
-window.PDFS = {"1": "pdf/module-1-role-foundations-and-claude-code-adlc.pdf", "2": "pdf/module-2-agent-harnesses-and-choosing-models.pdf", "3": "pdf/module-3-evals-observability-and-agentic-memory.pdf", "4": "pdf/module-4-production-workflows-and-scaling.pdf", "5": "pdf/module-5-security-and-enterprise-architecture.pdf", "6": "pdf/module-6-deploy-on-agentcore-and-lead-the-engagement.pdf"};
+window.PRIMER = {
+ "background": [
+  {
+   "area": "Python, async and Pydantic",
+   "level": "likely strong",
+   "text": "Typed Python, async/await, dataclasses or Pydantic models, packaging with uv or pip. Every framework here is Python-first.",
+   "check": "can you write an async function that calls an HTTP API with a timeout and validates the JSON with a Pydantic model?"
+  },
+  {
+   "area": "HTTP, REST and JSON",
+   "level": "likely strong",
+   "text": "Methods, status codes, headers, retries and idempotency, webhooks. Tools, MCP servers and gateways are all HTTP underneath.",
+   "check": "when is a retry safe, and what makes a POST idempotent?"
+  },
+  {
+   "area": "OAuth2, OIDC and permissions",
+   "level": "ramp up if rusty",
+   "text": "Authentication versus authorisation, tokens and scopes, service accounts versus acting as a user. Gateways and agent identity rely on it.",
+   "check": "how does a user's identity reach a tool call three hops away?"
+  },
+  {
+   "area": "SQL and Postgres",
+   "level": "likely strong",
+   "text": "Indexes, joins, transactions, JSONB. pgvector adds a vector column and nearest-neighbour search, and LangGraph checkpointers store state in Postgres.",
+   "check": "what does an index on a vector column trade away?"
+  },
+  {
+   "area": "Docker and the Linux shell",
+   "level": "likely strong",
+   "text": "Build and run a container, environment variables, logs. AgentCore Runtime deploys containers.",
+   "check": "how do you pass a secret to a container without baking it into the image?"
+  },
+  {
+   "area": "AWS basics",
+   "level": "build up alongside your Solutions Architect study",
+   "text": "IAM roles and policies, VPC, S3, Lambda, CloudWatch, KMS.",
+   "check": "what is the difference between an identity-based and a resource-based policy?"
+  },
+  {
+   "area": "Git and CI",
+   "level": "likely strong",
+   "text": "Branches, pull requests, running tests on every push. ADLC and eval gates depend on it.",
+   "check": "how would you block a merge when an eval score drops?"
+  },
+  {
+   "area": "LLM basics",
+   "level": "new",
+   "text": "Tokens, context window, temperature, system versus user messages, stop reasons, embeddings as vectors.",
+   "check": "why do long prompts cost more and sometimes answer worse?"
+  },
+  {
+   "area": "Basic statistics for evals",
+   "level": "ramp up",
+   "text": "Sample size, accuracy versus precision and recall, why 10 test cases prove little, variance between runs.",
+   "check": "your score moved from 82 to 85 on 40 cases. Is that real?"
+  },
+  {
+   "area": "Security thinking",
+   "level": "ramp up",
+   "text": "Least privilege, injection bugs (SQL injection is the older cousin of prompt injection), secrets handling, threat modelling.",
+   "check": "name the assets, the attacker and the entry points for a support-ticket agent."
+  },
+  {
+   "area": "Consulting basics",
+   "level": "new",
+   "text": "Discovery interviews, one-page scopes, demos, status notes, handling a sceptical stakeholder.",
+   "check": "how would you learn what a customer's workflow really is in two interviews?"
+  }
+ ],
+ "topics": [
+  {
+   "n": 1,
+   "title": "AI Architect and FDE skills, with a roadmap",
+   "module": 1,
+   "prereqs": "Backend engineering experience; willingness to talk with non-technical users.",
+   "idea": "An FDE is an engineer embedded with a customer who builds, deploys and operates AI systems in the customer's real environment. An AI Architect designs the whole system and owns the trade-offs. The skills overlap, and the FDE adds heavy customer contact.",
+   "steps": [
+    "Collect five FDE or AI Architect job descriptions and list every skill they name.",
+    "Group them into backend, LLM apps, agents, evals, security, cloud deployment, and discovery and communication.",
+    "Score yourself 1 to 5 on each group, honestly.",
+    "Pick the three lowest and attach them to modules in this plan.",
+    "Re-score at the end of each module."
+   ],
+   "code": "",
+   "remember": "The job is outcomes in a customer's environment, not clever demos. Production skill and communication carry as much weight as model knowledge.",
+   "check": "Which three skills would a customer notice first if you lacked them?"
+  },
+  {
+   "n": 2,
+   "title": "Claude Code and the Agentic Development Lifecycle (ADLC)",
+   "module": 1,
+   "prereqs": "Git, a terminal, a test framework.",
+   "idea": "In the ADLC, agents write much of the code while humans set intent, review and own the outcome. Knowledge lives in files the agent reads, and rules that must always hold are enforced by hooks.",
+   "steps": [
+    "Write intent.md: what is wanted, why, and the constraints.",
+    "Write CLAUDE.md: build and test commands, conventions, and things never to do.",
+    "Ask the agent for a plan and review it before any code.",
+    "Have it write tests first, then the implementation, in small steps.",
+    "Add hooks for the non-negotiables (tests must pass before commit, no secrets in diffs).",
+    "Read every diff yourself, then merge. The agent proposes, you own it."
+   ],
+   "code": "",
+   "remember": "A skill makes good behaviour likely. A hook makes it certain. Use hooks for rules that must always hold.",
+   "check": "What would you refuse to merge even if the tests pass?"
+  },
+  {
+   "n": 3,
+   "title": "Harness Engineering (LangChain, Deep Agents, Claude Agent SDK)",
+   "module": 2,
+   "prereqs": "The tool use loop from Module 1; Python.",
+   "idea": "An agent is a model plus a harness, which is everything around the model: loop, tools, context handling, permissions and orchestration. Harness engineering is designing that deliberately. LangChain create_agent is a minimal harness, LangGraph is the runtime underneath, and Deep Agents bundles planning, a virtual filesystem, subagents and memory. The Claude Agent SDK is Anthropic's harness as a library.",
+   "steps": [
+    "Write the bare loop once so you know what frameworks hide (below).",
+    "Add tools with clear names and short, useful results.",
+    "Add context management: offload big results to files, summarise old turns.",
+    "Add a step limit and a human approval gate for risky actions.",
+    "Rebuild it in a framework and compare control, debugging and lines of code."
+   ],
+   "code": "while not done and steps < MAX_STEPS:\n    reply = model(messages, tools)\n    if reply.tool_calls:\n        for call in reply.tool_calls:\n            messages.append(run_tool(call))   # your code, with permission checks\n    else:\n        done = True",
+   "remember": "Choose the lightest harness that meets the need. Frameworks save time until you must debug them.",
+   "check": "What does a harness do that the model cannot do for itself?"
+  },
+  {
+   "n": 4,
+   "title": "Choosing frontier, open-source and local LLMs",
+   "module": 2,
+   "prereqs": "Tokens, pricing per million tokens, basic latency measurement.",
+   "idea": "No model is best everywhere. You choose on four axes: intelligence on your task, speed, token cost and privacy. Local and open-weight models cost nothing per token but need hardware and care, and every lab here can run free.",
+   "steps": [
+    "Collect 30 real cases with the right answers.",
+    "Run a frontier model, an open-weight model and a local model on them.",
+    "Record accuracy, latency, cost per 1,000 tasks, and whether data may leave the customer's network.",
+    "Route: easy steps to cheap models, hard steps to the strongest, with a fallback.",
+    "Re-run the comparison when a new model arrives."
+   ],
+   "code": "",
+   "remember": "Test on the customer's documents. Leaderboards do not predict your task.",
+   "check": "When is a slower local model the right answer?"
+  },
+  {
+   "n": 5,
+   "title": "Evals and observability in Langfuse",
+   "module": 3,
+   "prereqs": "Testing habits and logging; a little statistics.",
+   "idea": "An eval is a repeatable test for an AI system. A trace is a recorded run showing every model and tool call. Together they turn opinions about quality into numbers that drive design decisions and customer reporting.",
+   "steps": [
+    "Build a dataset of 50 or more cases, including nasty ones.",
+    "Define graders: code checks first, then an LLM judge calibrated against human grades.",
+    "Trace every run with tokens, latency and cost.",
+    "Run experiments on two architecture options and compare scores side by side.",
+    "Log the decision and the numbers. Add a business metric next to accuracy.",
+    "Run evals in CI and watch production traces for new failure types."
+   ],
+   "code": "",
+   "remember": "Small differences on small sets are noise. Grow the set from every real failure.",
+   "check": "Which result would make you switch from a workflow to an agent?"
+  },
+  {
+   "n": 6,
+   "title": "Long-term memory with Agentic RAG over MCP",
+   "module": 3,
+   "prereqs": "Embeddings, SQL, MCP basics.",
+   "idea": "Agentic RAG lets the agent decide when and what to retrieve. Memory is retrieval over things the agent stored earlier. Exposing search, remember and forget as MCP tools on a vector store gives any compatible agent the same memory.",
+   "steps": [
+    "Chunk documents by structure and embed them into pgvector with metadata.",
+    "Add hybrid search (keywords plus vectors) and reranking.",
+    "Wrap search, remember and forget as MCP tools.",
+    "Give the agent clear tool descriptions so it retrieves when needed and not on every turn.",
+    "Scope memory per user or tenant, add timestamps and expiry, allow deletion."
+   ],
+   "code": "",
+   "remember": "Memory is a data store with privacy duties, not a notebook the model owns.",
+   "check": "How do you stop one user's memories reaching another?"
+  },
+  {
+   "n": 7,
+   "title": "LangGraph durable state, crash recovery and human in the loop",
+   "module": 4,
+   "prereqs": "Python, state machines, Postgres.",
+   "idea": "A LangGraph workflow is nodes updating shared state. With a checkpointer, state is saved at each step under a thread ID, so a run can resume after a crash, and interrupt can pause the run until a human answers.",
+   "steps": [
+    "Define a typed state and the nodes that update it.",
+    "Compile the graph with a durable (Postgres) checkpointer.",
+    "Run with a thread_id so the run can be found again.",
+    "Call interrupt inside a node to ask a human, then resume with Command(resume=...).",
+    "Kill the process mid-run and resume to prove recovery."
+   ],
+   "code": "from langgraph.types import interrupt, Command\n\ndef approve(state):\n    ok = interrupt({\"question\": \"Send this email?\", \"draft\": state[\"draft\"]})\n    return {\"approved\": ok}\n\ncfg = {\"configurable\": {\"thread_id\": \"claim-123\"}}\ngraph.invoke(inputs, config=cfg)               # runs until interrupt\ngraph.invoke(Command(resume=True), config=cfg) # human approved, continue",
+   "remember": "On resume the node restarts from its beginning, so side effects must come after the interrupt or be idempotent.",
+   "check": "What breaks if the checkpointer is in memory only?"
+  },
+  {
+   "n": 8,
+   "title": "Agent swarms, LLM as a judge and recursive self-improvement",
+   "module": 4,
+   "prereqs": "Evals from Module 3; LangGraph basics.",
+   "idea": "A swarm is an orchestrator splitting work across parallel worker agents. A judge is a model scoring outputs against a rubric. Self-improvement means the system proposes changes to its own prompts or harness and keeps them only if a held-out eval improves.",
+   "steps": [
+    "Start with one agent and measure it. Add workers only for work that parallelises.",
+    "Give each worker its own clean context and a narrow brief.",
+    "Write a judge rubric and calibrate it against human grades.",
+    "Let the system propose a change, test it on a held-out set, and accept only real gains.",
+    "Require human approval before anything reaches production."
+   ],
+   "code": "",
+   "remember": "More agents mean more cost and noise. Self-improvement without a held-out test just overfits.",
+   "check": "How could an improvement loop learn to game its own judge?"
+  },
+  {
+   "n": 9,
+   "title": "Leading client initiatives, governance and responsible AI",
+   "module": 6,
+   "prereqs": "Consulting basics; Module 3 metrics.",
+   "idea": "Technical delivery is half the job. You lead from discovery through measurable results to governance and handover, so the customer can run and trust the system.",
+   "steps": [
+    "Run discovery on the workflow, not the technology, and agree one success metric and baseline.",
+    "Scope a thin first slice with a one-page scope and non-goals.",
+    "Run a risk assessment: data protection, bias and error testing, human oversight, incident owner.",
+    "Report weekly with the metric, what changed and what is next.",
+    "Hand over with a runbook, eval suite, architecture diagram and training."
+   ],
+   "code": "",
+   "remember": "If you cannot state the metric, you are not ready to build.",
+   "check": "What belongs in a governance pack for a claims-triage agent?"
+  },
+  {
+   "n": 10,
+   "title": "Securing agents: prompt injection, the lethal trifecta, guardrails, AI gateways",
+   "module": 5,
+   "prereqs": "Least privilege and injection bugs; HTTP APIs.",
+   "idea": "Models follow instructions found in the content they read. The lethal trifecta is an agent with access to private data, exposure to untrusted content and a way to communicate externally, which lets an attacker steal the data. The strongest defence is to break the combination, backed by policies enforced outside the model and a gateway for logging, limits and redaction.",
+   "steps": [
+    "List the agent's data, inputs and outbound channels.",
+    "Mark which trifecta legs it has.",
+    "Remove or isolate one leg: no outbound channel, or untrusted content in a separate agent with no data, or human approval before anything leaves.",
+    "Give each tool its own narrow credential.",
+    "Put policy checks and an AI gateway outside the model, then test with real attack cases."
+   ],
+   "code": "",
+   "remember": "A rule written only as a prompt is a suggestion. Enforce it in code or policy.",
+   "check": "Which leg is cheapest to remove for an email-reading assistant?"
+  },
+  {
+   "n": 11,
+   "title": "Data and integration architecture: enterprise context layer and MCP gateway",
+   "module": 5,
+   "prereqs": "APIs, OAuth/OIDC, data modelling.",
+   "idea": "Agents need consistent business meaning and safe access to many systems. An enterprise context layer provides governed definitions, catalogue, access rules and lineage. An MCP gateway is the single door to MCP servers, handling authentication, allow-lists, rate limits and audit.",
+   "steps": [
+    "Inventory the systems and data the agent needs and who owns each.",
+    "Define the key business terms once, in the context layer.",
+    "Choose integration patterns per system: API, events, change capture, views, file drops.",
+    "Put MCP servers behind a gateway with an approved registry and per-user permissions.",
+    "Carry the user's identity through every hop and log each call."
+   ],
+   "code": "",
+   "remember": "Permissions must follow the user all the way down, or the agent becomes a back door.",
+   "check": "Why do agents give different answers to the same business question without a context layer?"
+  },
+  {
+   "n": 12,
+   "title": "Deploying on AWS Bedrock AgentCore (Runtime, Gateway, Policy, Memory)",
+   "module": 6,
+   "prereqs": "AWS IAM, containers, optionally Terraform or CDK.",
+   "idea": "AgentCore is a managed platform for running agents. Runtime hosts them serverlessly, Gateway turns APIs and functions into tools, Memory keeps context, Identity handles who the agent acts as, and Policy applies deterministic Cedar rules outside the agent. Policy launched in preview, so check its status.",
+   "steps": [
+    "Package your LangGraph agent so Runtime can run it.",
+    "Deploy it to Runtime and call it with a session per user.",
+    "Register tools through Gateway rather than hard-coding endpoints.",
+    "Add Memory scoped per user and session.",
+    "Attach Policy rules that allow or block specific actions.",
+    "Send traces and logs to CloudWatch or Langfuse, define it all as code, and write the runbook."
+   ],
+   "code": "",
+   "remember": "Managed does not mean unreviewed. You still own the threat model and the metric.",
+   "check": "Why put an action rule in Policy instead of the system prompt?"
+  }
+ ],
+ "glossary": [
+  {
+   "term": "Token",
+   "def": "A chunk of text the model reads or writes. You pay and wait per token."
+  },
+  {
+   "term": "Context window",
+   "def": "The most text a model can consider at once."
+  },
+  {
+   "term": "Embedding",
+   "def": "A vector of numbers that represents meaning, so similar texts sit close together."
+  },
+  {
+   "term": "RAG",
+   "def": "Retrieval-augmented generation: fetch relevant text, then have the model answer from it."
+  },
+  {
+   "term": "Tool call",
+   "def": "A model's request for your code to run a function and return the result."
+  },
+  {
+   "term": "MCP",
+   "def": "Model Context Protocol, a standard way to offer tools and data to agents."
+  },
+  {
+   "term": "Harness",
+   "def": "Everything around the model that makes it an agent: loop, tools, context, safety."
+  },
+  {
+   "term": "ADLC",
+   "def": "Agentic Development Lifecycle, software delivery where agents write much of the code under human review."
+  },
+  {
+   "term": "Hook",
+   "def": "A deterministic rule that runs on an agent action and can allow, ask or block it."
+  },
+  {
+   "term": "Checkpoint",
+   "def": "A saved snapshot of workflow state that a run can resume from."
+  },
+  {
+   "term": "Thread ID",
+   "def": "The key that identifies one run's saved state."
+  },
+  {
+   "term": "Interrupt",
+   "def": "A pause in a workflow that waits for a human answer."
+  },
+  {
+   "term": "Idempotent",
+   "def": "Safe to run twice with the same result as running once."
+  },
+  {
+   "term": "Eval",
+   "def": "A repeatable test that scores an AI system on a set of cases."
+  },
+  {
+   "term": "LLM judge",
+   "def": "A model that grades another model's output against a rubric."
+  },
+  {
+   "term": "Trace",
+   "def": "A recorded run showing each model call, tool call, time and cost."
+  },
+  {
+   "term": "Prompt injection",
+   "def": "Hidden instructions in content that the model follows as if they were yours."
+  },
+  {
+   "term": "Lethal trifecta",
+   "def": "Private data, untrusted content and external communication in one agent."
+  },
+  {
+   "term": "Guardrail",
+   "def": "A check on inputs, outputs or actions that limits what an agent can do."
+  },
+  {
+   "term": "AI gateway",
+   "def": "A layer in front of models handling authentication, limits, logging and redaction."
+  },
+  {
+   "term": "Swarm",
+   "def": "An orchestrator with many parallel worker agents."
+  },
+  {
+   "term": "Fleet",
+   "def": "Many deployed agents managed together."
+  },
+  {
+   "term": "Cedar",
+   "def": "The open-source policy language AgentCore Policy uses for allow and deny rules."
+  }
+ ]
+};
+window.PDFS = {"1": "pdf/module-1-role-foundations-and-claude-code-adlc.pdf", "2": "pdf/module-2-agent-harnesses-and-choosing-models.pdf", "3": "pdf/module-3-evals-observability-and-agentic-memory.pdf", "4": "pdf/module-4-production-workflows-and-scaling.pdf", "5": "pdf/module-5-security-and-enterprise-architecture.pdf", "6": "pdf/module-6-deploy-on-agentcore-and-lead-the-engagement.pdf", "guide": "pdf/revision-guide.pdf"};

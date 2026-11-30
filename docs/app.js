@@ -2,6 +2,7 @@
 (function () {
   var MODS = window.MODULES || [];
   var PDFS = window.PDFS || {};
+  var PRIMER = window.PRIMER || { background: [], topics: [], glossary: [] };
   var KEY = "fde-journey-v1";
   var INTERVALS = [0, 1, 2, 4, 8, 16]; // days per Leitner box
   var DOD = [
@@ -258,6 +259,46 @@
         "Lab pushed to the repo and teach-back done"));
   }
 
+
+  function viewGuide() {
+    var q = h("input", { type: "text", placeholder: "Filter topics and glossary", "aria-label": "Filter" });
+    var list = h("div", {});
+    function draw() {
+      var f = q.value.toLowerCase();
+      function hit(o) { return !f || JSON.stringify(o).toLowerCase().indexOf(f) >= 0; }
+      list.replaceChildren(
+        h("h2", {}, "Background knowledge"),
+        h("p", { class: "muted" }, "What to be comfortable with before the modules. Items marked likely strong are probably covered by backend experience, so skim the check question and move on."),
+        h("div", { class: "grid" }, PRIMER.background.filter(hit).map(function (b) {
+          return h("div", { class: "card" }, h("strong", {}, b.area), " ", b.level ? h("span", { class: "pill" }, b.level) : null,
+            h("p", {}, b.text), b.check ? h("p", { class: "muted" }, "Check: " + b.check) : null);
+        })),
+        h("h2", {}, "Topic walkthroughs"),
+        PRIMER.topics.filter(hit).map(function (tp) {
+          var d = h("details", { class: "card" },
+            h("summary", {}, h("strong", {}, "Topic " + tp.n + ": " + tp.title), " ", h("a", { class: "pill", href: "#/module/" + tp.module }, "Module " + tp.module)),
+            h("p", {}, h("span", { class: "term" }, "Know first: "), tp.prereqs),
+            h("p", {}, h("span", { class: "term" }, "The idea: "), tp.idea),
+            h("p", { class: "term" }, "Walkthrough"),
+            h("ol", { class: "clean" }, tp.steps.map(function (st) { return h("li", {}, st); })),
+            tp.code ? h("pre", {}, tp.code) : null,
+            h("p", {}, h("span", { class: "term" }, "Remember: "), tp.remember),
+            h("p", {}, h("span", { class: "term" }, "Quick check: "), tp.check));
+          if (f) d.open = true;
+          return d;
+        }),
+        h("h2", {}, "Glossary"),
+        h("table", {}, h("tbody", {}, PRIMER.glossary.filter(hit).map(function (g) { return h("tr", {}, h("td", {}, h("strong", {}, g.term)), h("td", {}, g.def)); }))));
+    }
+    q.addEventListener("input", draw);
+    draw();
+    return h("div", {},
+      h("h1", {}, "Revision guide"),
+      h("p", { class: "lead" }, "A short walkthrough of all 12 course topics, with the background you need first. Read a topic before its module, and again before the exit self-test."),
+      h("div", { class: "row", style: "justify-content:flex-start" }, PDFS.guide ? h("a", { class: "btn", href: PDFS.guide, download: true }, "Download PDF") : null),
+      h("div", { style: "margin-top:12px" }, q), list);
+  }
+
   // ---------- review (spaced repetition) ----------
   var session = null;
   function viewReview(modId) {
@@ -347,6 +388,7 @@
     var r = parts[0] || "home", view;
     if (r === "module") view = viewModule(+parts[1], parts[2]);
     else if (r === "system") view = viewSystem();
+    else if (r === "guide") view = viewGuide();
     else if (r === "review") view = viewReview(parts[1] ? +parts[1] : 0);
     else if (r === "weekly") view = viewWeekly();
     else if (r === "settings") view = viewSettings();

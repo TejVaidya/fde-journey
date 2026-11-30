@@ -116,6 +116,73 @@ def module_html(mod: dict) -> str:
     return "".join(parts)
 
 
+def parse_primer(path: Path) -> dict:
+    sections, current = {}, None
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("## "):
+            current = line[3:].strip()
+            sections[current] = []
+        elif current is not None:
+            sections[current].append(line.rstrip())
+    out = {"background": [], "topics": [], "glossary": []}
+    for l in sections.get("Background knowledge", []):
+        m = re.match(r"- \*\*(.+?)\*\*(?: \((.+?)\))?: (.+)", l)
+        if m:
+            body = m.group(3)
+            what, _, chk = body.partition(" Check: ")
+            out["background"].append({"area": m.group(1), "level": m.group(2) or "", "text": what, "check": chk})
+    for l in sections.get("Glossary", []):
+        m = re.match(r"- \*\*(.+?):\*\* (.+)", l)
+        if m:
+            out["glossary"].append({"term": m.group(1), "def": m.group(2)})
+    for name, lines in sections.items():
+        m = re.match(r"Topic (\d+): (.+)", name)
+        if not m:
+            continue
+        tp = {"n": int(m.group(1)), "title": m.group(2), "module": 0, "prereqs": "", "idea": "", "steps": [], "code": "", "remember": "", "check": ""}
+        in_code, code = False, []
+        for l in lines:
+            if l.startswith("```"):
+                in_code = not in_code
+                continue
+            if in_code:
+                code.append(l)
+                continue
+            mm = re.match(r"(module|prereqs|idea|remember|check): (.+)", l)
+            if mm:
+                tp[mm.group(1)] = int(mm.group(2)) if mm.group(1) == "module" else mm.group(2)
+            elif re.match(r"\d+\. ", l):
+                tp["steps"].append(re.sub(r"^\d+\.\s*", "", l))
+        tp["code"] = "\n".join(code)
+        out["topics"].append(tp)
+    return out
+
+
+def primer_html(p: dict) -> str:
+    parts = [f"<!doctype html><html><head><meta charset='utf-8'><title>FDE revision guide</title><style>{CSS} .lvl{{color:#5b6574;font-size:9pt}} .topic{{break-inside:avoid-page}} pre{{background:#f1f3f7;padding:8px 10px;border-radius:6px;font-size:8.8pt;white-space:pre-wrap}} .tag{{background:#eef2ff;color:#3b5bdb;border-radius:10px;padding:1px 8px;font-size:8.5pt}} table{{border-collapse:collapse;width:100%}} td{{border-bottom:1px solid #e3e7ef;padding:4px 6px;vertical-align:top}}</style></head><body>",
+             "<div class='kicker'>FDE Journey</div><h1>Revision guide and background knowledge</h1>",
+             "<div class='weeks'>A short walkthrough of all 12 course topics, with what you need to know first.</div>",
+             "<h2>Background knowledge</h2><ul>"]
+    for b in p["background"]:
+        lvl = f" <span class='lvl'>({html.escape(b['level'])})</span>" if b["level"] else ""
+        chk = f" <em>Check: {inline(b['check'])}</em>" if b["check"] else ""
+        parts.append(f"<li><strong>{inline(b['area'])}</strong>{lvl}: {inline(b['text'])}{chk}</li>")
+    parts.append("</ul>")
+    for tp in p["topics"]:
+        parts.append(f"<div class='topic'><h2>Topic {tp['n']}: {html.escape(tp['title'])} <span class='tag'>Module {tp['module']}</span></h2>")
+        parts.append(f"<p><strong>Know first:</strong> {inline(tp['prereqs'])}</p><p><strong>The idea:</strong> {inline(tp['idea'])}</p><p><strong>Walkthrough</strong></p><ol>")
+        parts += [f"<li>{inline(s)}</li>" for s in tp["steps"]]
+        parts.append("</ol>")
+        if tp["code"]:
+            parts.append(f"<pre>{html.escape(tp['code'])}</pre>")
+        parts.append(f"<p><strong>Remember:</strong> {inline(tp['remember'])}</p><p><strong>Quick check:</strong> {inline(tp['check'])}</p></div>")
+    parts.append("<h2>Glossary</h2><table>")
+    for g in p["glossary"]:
+        parts.append(f"<tr><td><strong>{inline(g['term'])}</strong></td><td>{inline(g['def'])}</td></tr>")
+    parts.append("</table></body></html>")
+    return "".join(parts)
+
+
 def slug(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
 
@@ -124,8 +191,10 @@ def main() -> None:
     no_pdf = "--no-pdf" in sys.argv
     modules = [parse(p) for p in sorted(CONTENT.glob("module-*.md"))]
     SITE.mkdir(exist_ok=True)
+    primer = parse_primer(CONTENT / "primer.md")
     (SITE / "data.js").write_text(
-        "window.MODULES = " + json.dumps(modules, indent=1, ensure_ascii=False) + ";\n", encoding="utf-8"
+        "window.MODULES = " + json.dumps(modules, indent=1, ensure_ascii=False) + ";\n"
+        + "window.PRIMER = " + json.dumps(primer, indent=1, ensure_ascii=False) + ";\n", encoding="utf-8"
     )
     print(f"data.js written ({len(modules)} modules)")
     if no_pdf:
@@ -149,9 +218,17 @@ def main() -> None:
         )
         shutil.copy(out, SITE / "pdf" / out.name)
         print("PDF", out.name, out.stat().st_size, "bytes")
+    gh = tmp / "revision-guide.html"
+    gh.write_text(primer_html(primer), encoding="utf-8")
+    gout = PDF / "revision-guide.pdf"
+    subprocess.run([chrome, "--headless=new", "--no-sandbox", "--disable-gpu", "--no-pdf-header-footer",
+                    f"--print-to-pdf={gout}", gh.as_uri()], check=True, capture_output=True, timeout=90)
+    shutil.copy(gout, SITE / "pdf" / gout.name)
+    print("PDF", gout.name, gout.stat().st_size, "bytes")
     shutil.rmtree(tmp)
     # tell the app the PDF file names
     names = {m["id"]: f"pdf/module-{m['id']}-{slug(m['title'])}.pdf" for m in modules}
+    names["guide"] = "pdf/revision-guide.pdf"
     with open(SITE / "data.js", "a", encoding="utf-8") as f:
         f.write("window.PDFS = " + json.dumps(names) + ";\n")
 
