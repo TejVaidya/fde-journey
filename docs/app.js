@@ -2,6 +2,7 @@
 (function () {
   var MODS = window.MODULES || [];
   var PDFS = window.PDFS || {};
+  var BASICS = window.BASICS || [];
   var PRIMER = window.PRIMER || { background: [], topics: [], glossary: [] };
   var KEY = "fde-journey-v1";
   var INTERVALS = [0, 1, 2, 4, 8, 16]; // days per Leitner box
@@ -29,7 +30,7 @@
   }
   function blank() {
     return { start: "2026-12-01", checks: {}, answers: {}, cards: {}, weeks: {}, reviews: [],
-      notes: {}, flags: {}, custom: [], log: {} };
+      notes: {}, flags: {}, custom: [], log: {}, basics: {} };
   }
   var S = load();
   var memoryOnly = false;
@@ -194,6 +195,8 @@
     return h("div", {},
       h("h1", {}, wk < 1 ? "Your plan starts on " + S.start : wk > TOTAL_WEEKS ? "Plan complete. Book the exam." : "Week " + wk + " of " + TOTAL_WEEKS),
       h("p", { class: "lead" }, "Here is what to do today."),
+      !BASICS.every(function (l) { return S.basics[l.id]; }) ? h("div", { class: "card start" }, h("strong", {}, "New to this? "), "Study the basics in depth first: eight plain-language lessons, one per sitting. ",
+        h("a", { class: "btn primary", href: "#/basics" }, "Learn the basics")) : null,
       h("div", { class: "stats" }, stat(due, "cards due"), stat(streak(), "day streak"), stat(reviewedToday, "reviewed today"), stat(mastered, "cards mastered"), stat(pct(overall()) + "%", "overall")),
       h("div", { class: "card" }, h("h3", {}, "1. Daily review (10 to 15 minutes)"),
         due ? h("p", {}, "You have " + due + " cards due. Do them first.") : h("p", {}, "Nothing due. Nice. Cram mode is there if you want extra practice."),
@@ -215,6 +218,55 @@
         return h("div", { class: "sp" }, h("div", { class: "sb", style: "height:" + Math.max(3, Math.round(x[1] / mx * 60)) + "px", title: x[0] + ": " + x[1] }), h("small", {}, x[0].slice(8) + "/" + x[0].slice(5, 7)), h("small", {}, String(x[1])));
       })),
       h("p", { class: "muted" }, "Search anything with the box at the top, or press / to jump to it."));
+  }
+
+  // ---------- basics: in-depth lessons ----------
+  function viewBasics() {
+    var done = BASICS.filter(function (l) { return S.basics[l.id]; }).length;
+    var next = BASICS.filter(function (l) { return !S.basics[l.id]; })[0];
+    return h("div", {},
+      h("h1", {}, "Learn the basics"),
+      h("p", { class: "lead" }, "Eight short lessons that build one idea on top of the next, from what an LLM is to shipping an agent. No prior AI knowledge needed. Do one lesson per sitting, in order."),
+      h("div", { class: "card" }, h("strong", {}, done + " of " + BASICS.length + " lessons done. "),
+        next ? h("a", { class: "btn primary", href: "#/basics/" + next.id }, done ? "Continue: " + next.title : "Start lesson 1") : "All basics finished. Move on to Module 1."),
+      BASICS.map(function (l) {
+        return h("a", { class: "card mod", href: "#/basics/" + l.id },
+          h("div", { class: "wk" }, "Lesson " + l.id + " · about " + l.minutes + " minutes"),
+          h("h3", {}, (S.basics[l.id] ? "✓ " : "") + l.title),
+          h("p", {}, l.summary));
+      }),
+      h("p", { class: "muted" }, "Each lesson ends with questions to answer out loud. When you can, tick the lesson as done."));
+  }
+
+  function viewLesson(id) {
+    var i = BASICS.map(function (l) { return l.id; }).indexOf(id), l = BASICS[i];
+    if (!l) return h("p", {}, "Lesson not found. ", h("a", { href: "#/basics" }, "Back to the basics"));
+    var prev = BASICS[i - 1], nxt = BASICS[i + 1];
+    var blocks = l.blocks.map(function (b) {
+      if (b.h) return h("h2", {}, b.h);
+      if (b.p) return h("p", { class: "ls" }, b.p);
+      if (b.list) return h("ul", { class: "clean ls" }, b.list.map(function (x) { return h("li", {}, x); }));
+      if (b.code) return h("pre", {}, b.code);
+      if (b.tip) return h("div", { class: "callout tip" }, h("strong", {}, "Remember. "), b.tip);
+      if (b.fail) return h("div", { class: "callout fail" }, h("strong", {}, "In production. "), b.fail);
+      return null;
+    });
+    return h("div", { class: "lesson" },
+      h("div", { class: "muted" }, h("a", { href: "#/basics" }, "Basics"), " / Lesson " + l.id + " of " + BASICS.length),
+      h("h1", {}, l.title),
+      h("p", { class: "lead" }, l.summary + " About " + l.minutes + " minutes."),
+      blocks,
+      h("h2", {}, "Check yourself"),
+      h("p", { class: "muted" }, "Answer each one out loud first, then open it to compare."),
+      l.check.map(function (c, n) { return h("details", { class: "card" }, h("summary", {}, (n + 1) + ". " + c.q), h("p", {}, c.a)); }),
+      h("label", { class: "chk" }, h("input", { type: "checkbox", checked: !!S.basics[l.id], onchange: function (e) {
+        if (e.target.checked) S.basics[l.id] = true; else delete S.basics[l.id]; save(); render(true);
+      } }), "I can explain this lesson in my own words"),
+      h("div", { class: "row", style: "justify-content:space-between" },
+        prev ? h("a", { class: "btn", href: "#/basics/" + prev.id }, "← " + prev.title) : h("span"),
+        nxt ? h("a", { class: "btn primary", href: "#/basics/" + nxt.id }, "Next: " + nxt.title + " →")
+            : h("a", { class: "btn primary", href: "#/module/1" }, "Start Module 1 →")),
+      h("p", { class: "muted" }, "Where this goes next: " + l.next + " of the course."));
   }
 
   function viewMyNotes() {
@@ -247,6 +299,10 @@
       m.resources.forEach(function (r) { ix.push({ kind: "Resource", where: "Module " + m.id, title: "", text: r, href: base + "/notes" }); });
       m.questions.forEach(function (q) { ix.push({ kind: "Self-test", where: "Module " + m.id, title: "", text: q, href: base + "/test" }); });
       if (m.labText) ix.push({ kind: "Lab", where: "Module " + m.id, title: "", text: m.labText, href: base + "/lab" });
+    });
+    BASICS.forEach(function (l) {
+      var text = l.blocks.map(function (b) { return b.p || b.tip || b.fail || (b.list || []).join(" ") || ""; }).join(" ");
+      ix.push({ kind: "Basics lesson", where: "Lesson " + l.id, title: l.title, text: l.summary + " " + text, href: "#/basics/" + l.id });
     });
     PRIMER.topics.forEach(function (t) { ix.push({ kind: "Walkthrough", where: "Topic " + t.n, title: t.title, text: [t.idea, t.remember, t.check].concat(t.steps).join(" "), href: "#/guide/" + encodeURIComponent(t.title) }); });
     PRIMER.glossary.forEach(function (g) { ix.push({ kind: "Glossary", where: "Guide", title: g.term, text: g.def, href: "#/guide/" + encodeURIComponent(g.term) }); });
@@ -614,6 +670,7 @@
     var r = parts[0] || "today", view;
     if (r === "today") view = viewToday();
     else if (r === "roadmap") view = viewHome();
+    else if (r === "basics") view = parts[1] ? viewLesson(+parts[1]) : viewBasics();
     else if (r === "notes") view = viewMyNotes();
     else if (r === "search") view = viewSearch(parts[1] ? decodeURIComponent(parts.slice(1).join("/")) : "");
     else if (r === "module") view = viewModule(+parts[1], parts[2]);

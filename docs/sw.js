@@ -1,6 +1,6 @@
 // Offline support: serve from cache, refresh the cache in the background.
-var CACHE = "fde-journey-v2";
-var CORE = ["./", "index.html", "style.css", "app.js", "data.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
+var CACHE = "fde-journey-v3";
+var CORE = ["./", "index.html", "style.css", "app.js", "data.js", "basics.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(CORE); }).then(function () { return self.skipWaiting(); }));
 });

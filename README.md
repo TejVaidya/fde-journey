@@ -54,3 +54,4 @@ The Udemy certificate of completion and free Anthropic Academy certificates alon
 - **Notes**: a note under every concept plus free notes per module; all listed on the Notes page.
 - **Search**: header box or press `/`; covers modules, guide, glossary, your notes and cards.
 - **Installable and offline**: web app manifest plus service worker. Progress stays in each device's browser, so use Data to back up or move it.
+- **Basics**: eight in-depth lessons (LLMs, prompting, tool calling, RAG, memory, evals, security, shipping) in `docs/basics.js`, each with check questions and a done tick.

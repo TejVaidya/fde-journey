@@ -72,3 +72,8 @@ a{color:var(--acc)}
 input[type=search]{width:100%;font:inherit;font-size:15px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
 #sq{width:150px}
 button.on.bad{background:var(--bad);color:#fff}
+.lesson{max-width:74ch}.ls{font-size:17px;line-height:1.7}ul.ls li{margin:8px 0}
+.callout{border-left:4px solid var(--acc);background:var(--acc2);padding:10px 14px;border-radius:0 10px 10px 0;margin:14px 0}
+.callout.fail{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent)}
+.card.start{border-color:var(--acc);background:var(--acc2)}
+details.card summary{cursor:pointer;font-weight:600}
