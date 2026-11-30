@@ -27,7 +27,10 @@
     try { return Object.assign(blank(), JSON.parse(localStorage.getItem(KEY) || "{}")); }
     catch (e) { return blank(); }
   }
-  function blank() { return { start: "2026-12-01", checks: {}, answers: {}, cards: {}, weeks: {}, reviews: [] }; }
+  function blank() {
+    return { start: "2026-12-01", checks: {}, answers: {}, cards: {}, weeks: {}, reviews: [],
+      notes: {}, flags: {}, custom: [], log: {} };
+  }
   var S = load();
   var memoryOnly = false;
   function save() {
@@ -78,7 +81,26 @@
 
   // ---------- derived data ----------
   function cardsOf(m) {
-    return m.concepts.map(function (c, i) { return { id: "m" + m.id + ".c" + i, mod: m.id, front: c.term, back: c.desc }; });
+    var base = m.concepts.map(function (c, i) { return { id: "m" + m.id + ".c" + i, mod: m.id, front: c.term, back: c.desc }; });
+    var mine = (S.custom || []).filter(function (c) { return c.mod === m.id; })
+      .map(function (c) { return { id: c.id, mod: m.id, front: c.front, back: c.back, custom: true }; });
+    return base.concat(mine);
+  }
+  function logToday(key, n) {
+    S.log = S.log || {};
+    var d = S.log[today()] = S.log[today()] || { reviewed: 0 };
+    d[key] = (d[key] || 0) + (n || 1);
+  }
+  function streak() {
+    var n = 0, d = today();
+    if (!(S.log && S.log[d] && S.log[d].reviewed)) d = addDays(d, -1); // today may still be empty
+    while (S.log && S.log[d] && S.log[d].reviewed) { n++; d = addDays(d, -1); }
+    return n;
+  }
+  function currentModule() {
+    var wk = currentWeek();
+    var inWeek = MODS.filter(function (m) { var r = m.weeks.match(/(\d+)-(\d+)/); return r && wk >= +r[1] && wk <= +r[2]; })[0];
+    return inWeek || MODS.filter(function (m) { return !modStats(m).gate; })[0] || MODS[0];
   }
   function allCards() { return MODS.reduce(function (a, m) { return a.concat(cardsOf(m)); }, []); }
   function isDue(c) { var st = S.cards[c.id]; return !st || st.due <= today(); }
@@ -152,6 +174,115 @@
     return root;
   }
 
+  function viewToday() {
+    var wk = currentWeek(), cm = currentModule(), due = dueCards().length;
+    var day = new Date().getDay(); // 0 Sun
+    var plan = {
+      1: ["Learn", "90 minutes on this module's assigned course sections. Write raw bullets."],
+      3: ["Learn", "90 minutes on this module's assigned course sections. Write raw bullets."],
+      2: ["Notes", "45 minutes: turn your bullets into notes and add up to 10 cards."],
+      4: ["Notes", "45 minutes: turn your bullets into notes and add up to 10 cards."],
+      5: ["Catch up", "Clear the review queue, finish any notes, and sketch the lab's design doc."],
+      6: ["Lab", "3 to 4 hours. Design doc first, then build. Commit to the repo."],
+      0: ["Weekly review", "30 minutes: what did I ship, what could I not explain, what changes next week?"]
+    }[day];
+    var s = cm ? modStats(cm) : null, days = [], mx = 1;
+    for (var i = 6; i >= 0; i--) { var dd = addDays(today(), -i), n = (S.log[dd] && S.log[dd].reviewed) || 0; mx = Math.max(mx, n); days.push([dd, n]); }
+    var reviewedToday = (S.log[today()] && S.log[today()].reviewed) || 0;
+    var mastered = allCards().filter(function (c) { var st = S.cards[c.id]; return st && st.box >= 3; }).length;
+    function stat(v, l) { return h("div", { class: "stat" }, h("div", { class: "v" }, String(v)), h("div", { class: "l" }, l)); }
+    return h("div", {},
+      h("h1", {}, wk < 1 ? "Your plan starts on " + S.start : wk > TOTAL_WEEKS ? "Plan complete. Book the exam." : "Week " + wk + " of " + TOTAL_WEEKS),
+      h("p", { class: "lead" }, "Here is what to do today."),
+      h("div", { class: "stats" }, stat(due, "cards due"), stat(streak(), "day streak"), stat(reviewedToday, "reviewed today"), stat(mastered, "cards mastered"), stat(pct(overall()) + "%", "overall")),
+      h("div", { class: "card" }, h("h3", {}, "1. Daily review (10 to 15 minutes)"),
+        due ? h("p", {}, "You have " + due + " cards due. Do them first.") : h("p", {}, "Nothing due. Nice. Cram mode is there if you want extra practice."),
+        h("div", { class: "row", style: "justify-content:flex-start" },
+          due ? h("a", { class: "btn primary", href: "#/review" }, "Start review") : null,
+          h("a", { class: "btn", href: "#/review/cram" }, "Cram mode"))),
+      h("div", { class: "card" }, h("h3", {}, "2. Today's session: " + plan[0]), h("p", {}, plan[1]),
+        cm ? h("div", { class: "row", style: "justify-content:flex-start" },
+          h("a", { class: "btn", href: "#/module/" + cm.id + (day === 6 ? "/lab" : day === 2 || day === 4 ? "/notes" : "/notes") }, "Open Module " + cm.id),
+          h("a", { class: "btn", href: "#/module/" + cm.id + "/test" }, "Self-test"),
+          day === 0 ? h("a", { class: "btn primary", href: "#/weekly" }, "Weekly review") : null) : null),
+      cm ? h("div", { class: "card" }, h("h3", {}, "Current module"),
+        h("p", {}, h("strong", {}, "Module " + cm.id + ": " + cm.title), " (" + cm.weeks.replace("-", " to ") + ")"),
+        h("div", { class: "bar", style: "--p:" + pct(s.total) + "%" }, h("i")),
+        h("div", { class: "meta" }, h("span", {}, "Self-test " + s.solid + "/" + s.qn), h("span", {}, "Cards " + s.learned + "/" + s.cn), h("span", {}, "Lab " + s.dod + "/" + DOD.length),
+          s.gate ? h("span", { class: "pill ok" }, "Gate passed") : null)) : null,
+      h("h2", {}, "Last 7 days"),
+      h("div", { class: "spark", role: "img", "aria-label": "Cards reviewed per day over the last 7 days" }, days.map(function (x) {
+        return h("div", { class: "sp" }, h("div", { class: "sb", style: "height:" + Math.max(3, Math.round(x[1] / mx * 60)) + "px", title: x[0] + ": " + x[1] }), h("small", {}, x[0].slice(8) + "/" + x[0].slice(5, 7)), h("small", {}, String(x[1])));
+      })),
+      h("p", { class: "muted" }, "Search anything with the box at the top, or press / to jump to it."));
+  }
+
+  function viewMyNotes() {
+    var items = [];
+    MODS.forEach(function (m) {
+      m.concepts.forEach(function (c, i) { var k = "m" + m.id + ".c" + i; if (S.notes[k]) items.push({ mod: m, label: c.term, text: S.notes[k] }); });
+      if (S.notes["m" + m.id + ".free"]) items.push({ mod: m, label: "Module notes", text: S.notes["m" + m.id + ".free"] });
+    });
+    var status = h("p", { class: "muted", role: "status" }, "");
+    return h("div", {},
+      h("h1", {}, "My notes"),
+      h("p", { class: "lead" }, "Everything you wrote under the concepts, in one place. Add notes from any module's Notes tab."),
+      items.length ? h("div", { class: "row", style: "justify-content:flex-start" }, h("button", { onclick: function () {
+        var text = items.map(function (x) { return "# Module " + x.mod.id + ": " + x.label + "\n" + x.text; }).join("\n\n");
+        try { navigator.clipboard.writeText(text).then(function () { status.textContent = "All notes copied as text."; }, function () { status.textContent = "Copy was blocked here."; }); }
+        catch (e) { status.textContent = "Copy was blocked here."; }
+      } }, "Copy all notes"), status) : h("div", { class: "card" }, "No notes yet. Open a module's Notes tab and use Add my note under any concept."),
+      items.map(function (x) {
+        return h("div", { class: "card" }, h("div", { class: "muted" }, h("a", { href: "#/module/" + x.mod.id + "/notes" }, "Module " + x.mod.id), " / " + x.label), h("p", { style: "white-space:pre-wrap;margin:6px 0 0" }, x.text));
+      }));
+  }
+
+  // ---------- search ----------
+  function searchIndex() {
+    var ix = [];
+    MODS.forEach(function (m) {
+      var base = "#/module/" + m.id;
+      m.concepts.forEach(function (c) { ix.push({ kind: "Concept", where: "Module " + m.id, title: c.term, text: c.desc, href: base + "/notes" }); });
+      m.failures.forEach(function (f) { ix.push({ kind: "Failure mode", where: "Module " + m.id, title: "", text: f, href: base + "/notes" }); });
+      m.resources.forEach(function (r) { ix.push({ kind: "Resource", where: "Module " + m.id, title: "", text: r, href: base + "/notes" }); });
+      m.questions.forEach(function (q) { ix.push({ kind: "Self-test", where: "Module " + m.id, title: "", text: q, href: base + "/test" }); });
+      if (m.labText) ix.push({ kind: "Lab", where: "Module " + m.id, title: "", text: m.labText, href: base + "/lab" });
+    });
+    PRIMER.topics.forEach(function (t) { ix.push({ kind: "Walkthrough", where: "Topic " + t.n, title: t.title, text: [t.idea, t.remember, t.check].concat(t.steps).join(" "), href: "#/guide/" + encodeURIComponent(t.title) }); });
+    PRIMER.glossary.forEach(function (g) { ix.push({ kind: "Glossary", where: "Guide", title: g.term, text: g.def, href: "#/guide/" + encodeURIComponent(g.term) }); });
+    PRIMER.background.forEach(function (b) { ix.push({ kind: "Background", where: "Guide", title: b.area, text: b.text, href: "#/guide/" + encodeURIComponent(b.area) }); });
+    Object.keys(S.notes).forEach(function (k) {
+      var mm = k.match(/^m(\d+)\./); if (mm) ix.push({ kind: "My note", where: "Module " + mm[1], title: "", text: S.notes[k], href: "#/module/" + mm[1] + "/notes" });
+    });
+    (S.custom || []).forEach(function (c) { ix.push({ kind: "My card", where: "Module " + c.mod, title: c.front, text: c.back, href: "#/module/" + c.mod + "/cards" }); });
+    return ix;
+  }
+  function snippet(text, q) {
+    var i = text.toLowerCase().indexOf(q), start = Math.max(0, i - 50), end = Math.min(text.length, i + q.length + 90);
+    return h("span", {}, start > 0 ? "…" : "", text.slice(start, i), h("mark", {}, text.slice(i, i + q.length)), text.slice(i + q.length, end), end < text.length ? "…" : "");
+  }
+  function viewSearch(initial) {
+    var input = h("input", { type: "search", "aria-label": "Search everything", placeholder: "Search concepts, guide, glossary, your notes", value: initial || "" });
+    var out = h("div", {}), ix = searchIndex();
+    function draw() {
+      var q = input.value.trim().toLowerCase();
+      if (q.length < 2) { out.replaceChildren(h("p", { class: "muted" }, "Type at least two letters.")); return; }
+      var hits = ix.filter(function (x) { return (x.title + " " + x.text).toLowerCase().indexOf(q) >= 0; });
+      out.replaceChildren(h("div", {},
+        h("p", { class: "muted", role: "status" }, hits.length + (hits.length === 1 ? " result" : " results")),
+        hits.slice(0, 60).map(function (x) {
+          var inTitle = x.title.toLowerCase().indexOf(q) >= 0;
+          return h("div", { class: "card hit" },
+            h("div", { class: "muted" }, h("span", { class: "pill" }, x.kind), " " + x.where),
+            h("a", { href: x.href }, x.title || x.kind),
+            h("div", {}, inTitle && x.text.toLowerCase().indexOf(q) < 0 ? x.text.slice(0, 140) : snippet(x.text, q)));
+        })));
+    }
+    input.addEventListener("input", draw);
+    draw();
+    return h("div", {}, h("h1", {}, "Search"), input, out);
+  }
+
   function viewSystem() {
     return h("div", {},
       h("h1", {}, "Study system"),
@@ -193,7 +324,7 @@
     else if (tab === "cards") body = cardsTab(m);
     else body = labTab(m, s);
     return h("div", {},
-      h("div", { class: "muted" }, h("a", { href: "#/" }, "Roadmap"), " / Module " + m.id),
+      h("div", { class: "muted" }, h("a", { href: "#/roadmap" }, "Roadmap"), " / Module " + m.id),
       h("h1", {}, m.title),
       h("p", { class: "lead" }, m.weeks.replace("-", " to ") + ". By the end: " + m.outcome.charAt(0).toLowerCase() + m.outcome.slice(1)),
       m.covers ? h("p", { class: "muted" }, "Covers " + m.covers + ".") : null,
@@ -206,12 +337,24 @@
       body);
   }
 
+  function noteBox(id, label) {
+    var ta = h("textarea", { "aria-label": label, placeholder: "Your note: plain words, how it fails, your 60-second answer" });
+    ta.value = S.notes[id] || "";
+    ta.addEventListener("input", function () { if (ta.value) S.notes[id] = ta.value; else delete S.notes[id]; save(); });
+    var d = h("details", { class: "mynote" }, h("summary", {}, S.notes[id] ? "My note (saved)" : "Add my note"), ta);
+    if (S.notes[id]) d.open = true;
+    return d;
+  }
   function notesTab(m) {
     return h("div", {},
       h("h2", {}, "Core concepts"),
-      h("ul", { class: "clean" }, m.concepts.map(function (c) { return h("li", {}, h("span", { class: "term" }, c.term + ": "), c.desc); })),
+      h("ul", { class: "clean" }, m.concepts.map(function (c, i) {
+        return h("li", {}, h("span", { class: "term" }, c.term + ": "), c.desc, noteBox("m" + m.id + ".c" + i, "My note on " + c.term));
+      })),
       h("h2", {}, "How it fails in production"),
       h("ul", { class: "clean" }, m.failures.map(function (f) { return h("li", {}, f); })),
+      h("h2", {}, "My notes for this module"),
+      noteBox("m" + m.id + ".free", "Free notes for module " + m.id),
       h("h2", {}, "Resources"),
       h("ul", { class: "clean" }, m.resources.map(function (r) { return h("li", {}, rich(r)); })));
   }
@@ -236,13 +379,29 @@
 
   function cardsTab(m) {
     var cs = cardsOf(m), due = cs.filter(isDue).length;
+    var front = h("input", { type: "text", "aria-label": "Card front", placeholder: "Front: a question or scenario (\"Customer says the agent loops forever. What do you check first?\")" });
+    var back = h("textarea", { "aria-label": "Card back", placeholder: "Back: the answer" });
+    var msg = h("p", { class: "muted", role: "status" }, "");
     return h("div", {},
-      h("p", { class: "muted" }, cs.length + " cards from this module's core concepts. " + due + " due now."),
-      h("div", { class: "row", style: "justify-content:flex-start" }, due ? h("a", { class: "btn primary", href: "#/review/" + m.id }, "Review this module's due cards") : h("span", { class: "pill ok" }, "Nothing due")),
-      h("table", {}, h("thead", {}, h("tr", {}, ["Card", "Box", "Next review"].map(function (t) { return h("th", {}, t); }))),
+      h("p", { class: "muted" }, cs.length + " cards in this module (" + cs.filter(function (c) { return c.custom; }).length + " yours). " + due + " due now."),
+      h("div", { class: "row", style: "justify-content:flex-start" },
+        due ? h("a", { class: "btn primary", href: "#/review/" + m.id }, "Review this module's due cards") : h("span", { class: "pill ok" }, "Nothing due"),
+        h("a", { class: "btn", href: "#/review/cram/" + m.id }, "Cram this module")),
+      h("div", { class: "card" }, h("h3", {}, "Add your own card"),
+        h("p", { class: "muted" }, "Scenario cards work best: customer says X, what do you check first?"),
+        front, h("div", { style: "margin-top:8px" }, back),
+        h("div", { class: "row", style: "justify-content:flex-start" }, h("button", { class: "primary", onclick: function () {
+          if (!front.value.trim() || !back.value.trim()) { msg.textContent = "Fill in both the front and the back."; return; }
+          S.custom.push({ id: "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), mod: m.id, front: front.value.trim(), back: back.value.trim() });
+          save(); render(true);
+        } }, "Add card")), msg),
+      h("table", {}, h("thead", {}, h("tr", {}, ["Card", "Box", "Next review", ""].map(function (t) { return h("th", {}, t); }))),
         h("tbody", {}, cs.map(function (c) {
           var st = S.cards[c.id];
-          return h("tr", {}, h("td", {}, c.front), h("td", {}, st ? st.box + "/5" : "new"), h("td", {}, st ? st.due : "now"));
+          return h("tr", {}, h("td", {}, (S.flags[c.id] ? "⚑ " : "") + c.front + (c.custom ? " (yours)" : "")), h("td", {}, st ? st.box + "/5" : "new"), h("td", {}, st ? st.due : "now"),
+            h("td", {}, c.custom ? h("button", { onclick: function () {
+              S.custom = S.custom.filter(function (x) { return x.id !== c.id; }); delete S.cards[c.id]; delete S.flags[c.id]; save(); render(true);
+            } }, "Delete") : null));
         }))));
   }
 
@@ -260,13 +419,13 @@
   }
 
 
-  function viewGuide() {
-    var q = h("input", { type: "text", placeholder: "Filter topics and glossary", "aria-label": "Filter" });
+  function viewGuide(initial) {
+    var q = h("input", { type: "text", placeholder: "Filter topics and glossary", "aria-label": "Filter", value: initial || "" });
     var list = h("div", {});
     function draw() {
       var f = q.value.toLowerCase();
       function hit(o) { return !f || JSON.stringify(o).toLowerCase().indexOf(f) >= 0; }
-      list.replaceChildren(
+      list.replaceChildren(h("div", {},
         h("h2", {}, "Background knowledge"),
         h("p", { class: "muted" }, "What to be comfortable with before the modules. Items marked likely strong are probably covered by backend experience, so skim the check question and move on."),
         h("div", { class: "grid" }, PRIMER.background.filter(hit).map(function (b) {
@@ -288,7 +447,7 @@
           return d;
         }),
         h("h2", {}, "Glossary"),
-        h("table", {}, h("tbody", {}, PRIMER.glossary.filter(hit).map(function (g) { return h("tr", {}, h("td", {}, h("strong", {}, g.term)), h("td", {}, g.def)); }))));
+        h("table", {}, h("tbody", {}, PRIMER.glossary.filter(hit).map(function (g) { return h("tr", {}, h("td", {}, h("strong", {}, g.term)), h("td", {}, g.def)); })))));
     }
     q.addEventListener("input", draw);
     draw();
@@ -301,35 +460,83 @@
 
   // ---------- review (spaced repetition) ----------
   var session = null;
-  function viewReview(modId) {
-    var pool = (modId ? cardsOf(MODS.filter(function (m) { return m.id === modId; })[0] || { id: 0, concepts: [] }) : allCards()).filter(isDue);
-    if (!session || session.mod !== (modId || 0)) session = { mod: modId || 0, queue: pool.slice(0, 30), shown: false, done: 0 };
+  function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function modOf(id) { return MODS.filter(function (m) { return m.id === id; })[0]; }
+  function poolFor(modId, mode) {
+    var all = modId ? (modOf(modId) ? cardsOf(modOf(modId)) : []) : allCards();
+    if (mode === "cram") return shuffle(all).slice(0, 40);
+    if (mode === "flagged") return all.filter(function (c) { return S.flags[c.id]; });
+    return all.filter(isDue).slice(0, 30);
+  }
+  function reviewLinks(modId) {
+    var flagged = allCards().filter(function (c) { return S.flags[c.id]; }).length, suffix = modId ? "/" + modId : "";
+    return h("div", { class: "row", style: "justify-content:flex-start" },
+      h("a", { class: "btn", href: "#/review/cram" + suffix }, "Cram mode"),
+      h("a", { class: "btn", href: "#/review/flagged" + suffix }, "Flagged cards (" + flagged + ")"),
+      h("a", { class: "btn", href: "#/review" }, "Due cards"));
+  }
+  function viewReview(modId, mode) {
+    mode = mode || "";
+    var key = mode + ":" + (modId || 0);
+    if (!session || session.key !== key) session = { key: key, queue: poolFor(modId, mode), shown: false, done: 0 };
     var q = session.queue;
+    var title = mode === "cram" ? "Cram mode" : mode === "flagged" ? "Flagged cards" : "Review";
     if (!q.length) {
       session = null;
-      return h("div", {}, h("h1", {}, "Review"), h("div", { class: "card" }, h("strong", {}, "Nothing due right now."), " Come back tomorrow, or use the time on this week's lab."), h("a", { class: "btn", href: "#/" }, "Back to roadmap"));
+      return h("div", {}, h("h1", {}, title),
+        h("div", { class: "card" }, h("strong", {}, mode === "flagged" ? "No flagged cards." : "Nothing due right now."),
+          mode === "flagged" ? " Flag a card during review to collect it here." : " Come back tomorrow, use cram mode to practise anyway, or spend the time on this week's lab."),
+        reviewLinks(modId));
     }
-    var c = q[0], m = MODS.filter(function (x) { return x.id === c.mod; })[0];
-    function grade(good) {
-      var st = S.cards[c.id] || { box: 0 };
-      st.box = good ? Math.min(5, st.box + 1) : 1;
-      st.due = addDays(today(), INTERVALS[st.box]);
-      S.cards[c.id] = st; save();
+    var c = q[0], m = modOf(c.mod);
+    function grade(r) {
+      // r: again | hard | good | easy
+      if (mode !== "cram") {
+        var st = S.cards[c.id] || { box: 0 };
+        if (r === "again") st.box = 1;
+        else if (r === "hard") st.box = Math.max(1, st.box);
+        else if (r === "good") st.box = Math.min(5, st.box + 1);
+        else st.box = Math.min(5, st.box + 2);
+        st.due = addDays(today(), r === "hard" ? Math.max(1, Math.floor(INTERVALS[st.box] / 2)) : INTERVALS[st.box]);
+        S.cards[c.id] = st;
+      }
+      logToday("reviewed");
+      save();
       q.shift();
-      if (!good) q.push(c); // see it again this session
+      if (r === "again") q.push(c); // see it again this session
       session.done++; session.shown = false; render(true);
     }
+    session.grade = grade;
+    session.reveal = function () { session.shown = true; render(true); };
+    var flagged = !!S.flags[c.id];
     return h("div", {},
-      h("h1", {}, "Review"),
-      h("p", { class: "muted" }, q.length + " left in this session. Say the answer aloud first, then reveal."),
+      h("h1", {}, title),
+      h("p", { class: "muted" }, q.length + " left in this session. Say the answer aloud first, then reveal. Keys: space to reveal, 1 to 4 to rate."),
       h("div", { class: "card fc" },
-        h("div", { class: "from" }, "Module " + m.id + ": " + m.title),
-        h("div", { class: "front" }, "What is: " + c.front + "?"),
+        h("div", { class: "from" }, "Module " + m.id + ": " + m.title + (c.custom ? " (your card)" : "")),
+        h("div", { class: "front" }, c.custom ? c.front : "What is: " + c.front + "?"),
         session.shown ? h("div", { class: "back" }, c.back) : null,
         h("div", { class: "row" }, session.shown
-          ? [h("button", { class: "bad", onclick: function () { grade(false); } }, "Again"), h("button", { class: "good", onclick: function () { grade(true); } }, "Got it")]
-          : h("button", { class: "primary", onclick: function () { session.shown = true; render(true); } }, "Show answer"))));
+          ? [h("button", { class: "bad", onclick: function () { grade("again"); } }, "1 Again"),
+             h("button", { onclick: function () { grade("hard"); } }, "2 Hard"),
+             h("button", { class: "good", onclick: function () { grade("good"); } }, "3 Good"),
+             h("button", { class: "primary", onclick: function () { grade("easy"); } }, "4 Easy")]
+          : h("button", { class: "primary", onclick: session.reveal }, "Show answer")),
+        h("div", { class: "row" }, h("button", { "aria-pressed": flagged ? "true" : "false", class: flagged ? "on bad" : "", onclick: function () {
+          if (S.flags[c.id]) delete S.flags[c.id]; else S.flags[c.id] = true; save(); render(true);
+        } }, flagged ? "Flagged (tap to unflag)" : "Flag as hard"))),
+      reviewLinks(modId));
   }
+  document.addEventListener("keydown", function (e) {
+    var t = e.target && e.target.tagName;
+    if (t === "INPUT" || t === "TEXTAREA" || t === "SELECT" || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "/") {
+      var sq = document.getElementById("sq"); if (sq) { e.preventDefault(); sq.focus(); } return;
+    }
+    if (!session || !session.queue || !session.queue.length) return;
+    if (e.key === " " && !session.shown) { e.preventDefault(); session.reveal(); }
+    else if (session.shown && "1234".indexOf(e.key) >= 0 && e.key) session.grade(["again", "hard", "good", "easy"][+e.key - 1]);
+  });
 
   // ---------- weekly review ----------
   function viewWeekly() {
@@ -377,6 +584,9 @@
     return h("div", {},
       h("h1", {}, "Your data"),
       memoryOnly ? h("div", { class: "card" }, "This browser blocked storage, so progress will be lost when you close the tab. Copy a backup before you leave.") : null,
+      h("div", { class: "card" }, h("h3", {}, "Install on your phone or laptop"),
+        h("p", { class: "muted" }, "Open this site in Chrome or Edge and use Install app in the address bar menu. On iPhone, open it in Safari, tap Share, then Add to Home Screen. After the first visit it also works offline. Your progress stays on that device, so use the backup below to move it."),
+      ),
       h("div", { class: "card" }, h("h3", {}, "Plan start date"), h("p", { class: "muted" }, "Sets which week is highlighted on the roadmap."), d),
       h("div", { class: "card" }, h("h3", {}, "Backup"),
         h("p", { class: "muted" }, "Progress lives in this browser. Keep a copy, or move it to another device."),
@@ -401,21 +611,36 @@
   // ---------- router ----------
   function render(keepFocus) {
     var parts = (location.hash.replace(/^#\/?/, "") || "").split("/");
-    var r = parts[0] || "home", view;
-    if (r === "module") view = viewModule(+parts[1], parts[2]);
+    var r = parts[0] || "today", view;
+    if (r === "today") view = viewToday();
+    else if (r === "roadmap") view = viewHome();
+    else if (r === "notes") view = viewMyNotes();
+    else if (r === "search") view = viewSearch(parts[1] ? decodeURIComponent(parts.slice(1).join("/")) : "");
+    else if (r === "module") view = viewModule(+parts[1], parts[2]);
     else if (r === "system") view = viewSystem();
-    else if (r === "guide") view = viewGuide();
-    else if (r === "review") view = viewReview(parts[1] ? +parts[1] : 0);
+    else if (r === "guide") view = viewGuide(parts[1] ? decodeURIComponent(parts[1]) : "");
+    else if (r === "review") {
+      var rm = parts[1] === "cram" || parts[1] === "flagged" ? parts[1] : "";
+      view = viewReview(+(rm ? parts[2] : parts[1]) || 0, rm);
+    }
     else if (r === "weekly") view = viewWeekly();
     else if (r === "settings") view = viewSettings();
-    else { r = "home"; view = viewHome(); }
+    else { r = "today"; view = viewToday(); }
     if (r !== "review") session = null;
     var y = window.scrollY;
     app.replaceChildren(view);
-    Array.prototype.forEach.call(document.querySelectorAll("#nav a"), function (a) { a.classList.toggle("on", a.getAttribute("data-r") === (r === "module" ? "home" : r)); });
+    Array.prototype.forEach.call(document.querySelectorAll("#nav a"), function (a) { a.classList.toggle("on", a.getAttribute("data-r") === (r === "module" ? "roadmap" : r)); });
     refreshChrome();
     if (keepFocus === true) window.scrollTo(0, y); else { window.scrollTo(0, 0); app.focus({ preventScroll: true }); }
   }
   window.addEventListener("hashchange", function () { render(); });
+  document.getElementById("sf").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var q = document.getElementById("sq").value.trim();
+    if (q) location.hash = "#/search/" + encodeURIComponent(q);
+  });
   render();
+  try {
+    if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register("sw.js").catch(function () {});
+  } catch (e) { /* offline mode is optional */ }
 })();

@@ -9,7 +9,8 @@ nav a{padding:6px 10px;border-radius:8px;color:var(--mute);text-decoration:none;
 nav a.on,nav a:hover{background:var(--acc2);color:var(--acc)}
 .badge{background:var(--acc);color:#fff;border-radius:10px;padding:0 6px;font-size:12px}
 .badge:empty{display:none}
-.overall{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);min-width:150px}
+#sf{margin-left:auto}#sq{font:inherit;font-size:14px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);width:150px}
+.overall{margin-left:0;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);min-width:150px}
 .overall>div{flex:1;height:8px;background:var(--line);border-radius:6px;overflow:hidden}
 .overall>div::after{content:"";display:block;height:100%;width:var(--p,0%);background:var(--acc)}
 main{max-width:960px;margin:0 auto;padding:24px 20px 60px;outline:none}
@@ -58,3 +59,16 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:10px;paddi
 a{color:var(--acc)}
 .muted{color:var(--mute)}
 @media (max-width:600px){.overall{width:100%;margin-left:0}h1{font-size:24px}}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:14px 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center}
+.stat .v{font-size:26px;font-weight:800;color:var(--acc)}.stat .l{font-size:12px;color:var(--mute)}
+.spark{display:flex;gap:10px;align-items:flex-end;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;height:130px}
+.sp{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px}
+.sb{width:100%;max-width:36px;background:var(--acc);border-radius:4px 4px 0 0}
+.sp small{font-size:11px;color:var(--mute)}
+.mynote{margin:4px 0 8px}.mynote summary{cursor:pointer;color:var(--acc);font-size:13px}.mynote textarea{margin-top:6px}
+.hit a{font-weight:600}mark{background:color-mix(in srgb,var(--warn) 35%,transparent);color:inherit;border-radius:3px}
+input[type=search]{width:100%;font:inherit;font-size:15px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+#sq{width:150px}
+button.on.bad{background:var(--bad);color:#fff}

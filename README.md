@@ -46,3 +46,11 @@ Run locally: open `docs/index.html` in a browser, or `python3 -m http.server -d 
 ## Credentials covered
 
 The Udemy certificate of completion and free Anthropic Academy certificates along the way, then one proctored exam in weeks 20-21: Claude Certified Architect: Foundations (Claude Partner Network members only) or the Databricks Generative AI Engineer Associate. Confirm current fees and eligibility on each provider's site.
+
+## Study features
+
+- **Today** (home): cards due, streak, today's session by weekday, current module, 7-day review chart.
+- **Flashcards**: Again / Hard / Good / Easy, keyboard shortcuts (space, 1 to 4), flag hard cards, cram mode, and your own cards per module.
+- **Notes**: a note under every concept plus free notes per module; all listed on the Notes page.
+- **Search**: header box or press `/`; covers modules, guide, glossary, your notes and cards.
+- **Installable and offline**: web app manifest plus service worker. Progress stays in each device's browser, so use Data to back up or move it.
