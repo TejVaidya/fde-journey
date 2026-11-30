@@ -1,37 +1,42 @@
 ---
 id: 6
-title: FDE craft and capstone
-weeks: Weeks 15-16
-outcome: Walk into an ambiguous customer problem, agree what success means, ship a thin first version, and hand it over.
-lab: Capstone. Invent a customer from a domain you have worked in and write a one-page brief. Deliver discovery notes and scope, a working system reusing your earlier labs, a 5-minute demo recording, a handover pack, a 1,000-word case study, and two recorded mock customer sessions.
+title: Deploy on AgentCore and lead the engagement
+weeks: Weeks 16-19
+covers: Topics 12 and 9: deploying LangGraph agents with AWS Bedrock AgentCore Runtime, Gateway, Policy and Memory; leading AI initiatives from discovery and metrics to governance, responsible AI and handover
+outcome: Deploy a LangGraph agent swarm on AWS Bedrock AgentCore as an enterprise-grade product, and lead the customer engagement from discovery to handover with metrics, governance and a clear case study.
+lab: Capstone: an enterprise-grade product for a fictional customer, built as a LangGraph agent swarm and deployed on AgentCore Runtime. Write a discovery brief with the success metric first. Use Gateway for tools, Memory for context, Policy rules, evals and tracing, human approval for risky steps, and an AI gateway in front of the models. Deliver a governance and responsible-AI pack, a runbook and handover plan, a 5-minute demo recording, a 1,000-word case study, and two recorded mock customer sessions.
 ---
 ## Core concepts
-- **Discovery:** Ask about the workflow, not the technology. Count volume, time per task, error rate and who owns the data. The Mom Test (Rob Fitzpatrick) is the standard primer.
-- **Success metric first:** Agree one number, for example minutes per claim triaged, before you build anything.
-- **Scoping:** A thin vertical slice deliverable in two weeks, with a one-page scope that lists non-goals.
-- **Stakeholder map:** Champion, economic buyer, IT and security, end users, and the sceptic. Each needs something different from you.
-- **Demo craft:** Use the customer's own data, show a failure and how the system handles it, and tell a five-minute story of before, after and next.
-- **Expectation setting:** The system is probabilistic. Agree an accuracy target, an escalation path for low-confidence cases, and a review cadence.
-- **Feedback loop:** Ship weekly, read the traces, tune, and keep a visible changelog.
-- **Product feedback:** Write up patterns you see across customers. Passing these to the product team is part of the job.
+- **AgentCore Runtime:** Serverless hosting for agents built with any framework or model. Package the LangGraph agent, deploy it, and call it per user session. Know how sessions, scaling and VPC connectivity work.
+- **AgentCore Gateway:** Turns APIs and Lambda functions into tools that agents call through one managed endpoint, and fronts MCP servers. It is where tool authentication and access control live.
+- **AgentCore Memory:** Managed short-term and long-term memory that works with LangGraph and LangChain. Scope it per user and session, and understand what is stored.
+- **AgentCore Policy:** Deterministic rules, written in the Cedar policy language, that allow or block agent actions outside the agent's own code. Check current availability, because Policy launched in preview.
+- **Identity and observability:** Use AgentCore Identity for who the agent acts as, and send traces and logs to CloudWatch or Langfuse so you can debug and audit.
+- **Deployment as code:** Define Runtime, Gateway, Memory and IAM roles in Terraform or CDK, keep secrets out of the repo, and plan rollbacks.
+- **Discovery and success metric:** Ask about the workflow, not the technology. Agree one business metric (minutes per claim, cost per case) and a baseline before building.
+- **Governance and responsible AI:** Risk assessment, data protection obligations (such as India's DPDP Act or GDPR), human oversight rules, bias and error testing, audit logs, and an owner for incidents.
+- **Handover:** Runbook, architecture diagram, on-call notes, eval suite, a training session, and a plan for who tunes the system after you leave.
 
-## How it fails in production
-- Building before the metric is agreed, so "done" is an opinion.
-- A demo on cherry-picked data that collapses on real documents.
-- Scope creep, until you are the customer's one-person support desk.
-- No handover, so the system stops when you leave.
+## How it fails in practice
+- Deploying without a metric, so "done" is an opinion.
+- Gateway tools exposed with broad permissions and no Policy rules.
+- Secrets or customer data baked into container images.
+- A security review blocks launch because data flow was never documented.
+- No handover, so the system stops being maintained when you leave.
 
 ## Resources
-- KDnuggets: 7 steps to become an FDE. https://www.kdnuggets.com/7-steps-to-become-a-forward-deployed-engineer-in-2026
-- FullStack: the seven skills of an FDE. https://www.fullstack.com/blog/the-seven-skills-that-define-a-forward-deployed-engineer
-- Write three STAR-format stories from your own past projects for interviews.
+- Udemy FDE course: the sections on agents in production on AWS Bedrock AgentCore, and the capstone project.
+- AgentCore overview: https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/what-is-bedrock-agentcore.html
+- AgentCore Memory through a gateway: https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/memory-gateway-connector.html
+- The Mom Test by Rob Fitzpatrick for discovery interviews.
+- Your AWS Solutions Architect course for IAM and networking.
 
 ## Lab
-Capstone. Invent a customer from a domain you have worked in (broker submissions or claims triage are good fits) and write a one-page brief. Deliver discovery notes and scope with the success metric, a working system reusing your RAG, agent, eval and deployment labs, a 5-minute demo recording, a handover pack (runbook, architecture diagram, training outline), a 1,000-word case study, and two recorded mock customer sessions with a friend playing the customer.
+Capstone: an enterprise-grade product for a fictional customer, built as a LangGraph agent swarm and deployed on AgentCore Runtime. Write a discovery brief with the success metric first. Use Gateway for tools, Memory for context, Policy rules, evals and tracing, human approval for risky steps, and an AI gateway in front of the models. Deliver a governance and responsible-AI pack, a runbook and handover plan, a 5-minute demo recording, a 1,000-word case study, and two recorded mock customer sessions.
 
 ## Exit self-test
-1. A customer says "we want an AI assistant". List your first five discovery questions.
-2. How do you set an accuracy target for a system that will never be perfect?
-3. The demo fails live. What do you do in the next 60 seconds?
-4. What belongs in a one-page scope, and what do you refuse to put in it?
-5. Give a two-minute answer to "tell me about a time you shipped something ambiguous".
+1. What does each of AgentCore Runtime, Gateway, Memory and Policy do, and which would you put a customer's security review focus on?
+2. Why is a Policy rule safer than a prompt instruction for blocking an action?
+3. A customer says "we want an AI assistant". List your first five discovery questions.
+4. What goes in a governance and responsible-AI pack?
+5. What must a handover pack contain so the customer can run the system without you?

@@ -1,7 +1,7 @@
 # FDE Journey
 
 A 16-week study system for becoming a Forward Deployed Engineer (FDE) in generative and agentic AI.
-Six modules, each with notes, flashcards, an exit self-test and a lab, plus a small web app that tracks progress.
+Six modules covering a 12-topic FDE course syllabus, each with notes, flashcards, an exit self-test and a lab, plus a small web app that tracks progress.
 
 **Live app:** https://tejvaidya.github.io/fde-journey/
 
@@ -16,14 +16,16 @@ Six modules, each with notes, flashcards, an exit self-test and a lab, plus a sm
 
 ## Modules
 
-1. LLM and API foundations (weeks 1-3)
-2. RAG and data (weeks 4-6)
-3. Agents, tool use and MCP (weeks 7-9)
-4. Evals, reliability and security (weeks 10-11)
-5. Production and enterprise integration (weeks 12-14)
-6. FDE craft and capstone (weeks 15-16)
+| # | Module | Weeks | Course topics |
+| --- | --- | --- | --- |
+| 1 | Role, foundations and Claude Code (ADLC) | 1-3 | FDE and AI Architect skills; Claude Code and ADLC |
+| 2 | Agent harnesses and choosing models | 4-6 | Harness engineering (LangChain, Deep Agents, Claude Agent SDK); frontier, open and local LLMs |
+| 3 | Evals, observability and agentic memory | 7-9 | Langfuse evals; Agentic RAG over MCP with vector stores |
+| 4 | Production workflows and scaling | 10-12 | LangGraph durable state and human in the loop; swarms, LLM as a judge, self-improvement |
+| 5 | Security and enterprise architecture | 13-15 | Prompt injection and the lethal trifecta; AI gateways, context layer, MCP gateway |
+| 6 | Deploy on AgentCore and lead the engagement | 16-19 | AgentCore Runtime, Gateway, Policy, Memory; discovery, metrics, governance, handover; capstone |
 
-Weeks 17-18 are for exam prep.
+Weeks 20-21 are for exam prep. The Udemy course is a 3-week sprint: if you can study full time, follow its sections in order and use these modules as the checklist (roughly 5 to 6 weeks with the extra labs and tests).
 
 ## Using the app
 
@@ -43,4 +45,4 @@ Run locally: open `docs/index.html` in a browser, or `python3 -m http.server -d 
 
 ## Credentials covered
 
-Free Anthropic Academy certificates along the way, then one proctored exam in weeks 17-18: Claude Certified Architect: Foundations (Claude Partner Network members only) or the Databricks Generative AI Engineer Associate. Confirm current fees and eligibility on each provider's site.
+The Udemy certificate of completion and free Anthropic Academy certificates along the way, then one proctored exam in weeks 20-21: Claude Certified Architect: Foundations (Claude Partner Network members only) or the Databricks Generative AI Engineer Associate. Confirm current fees and eligibility on each provider's site.

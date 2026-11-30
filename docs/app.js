@@ -11,7 +11,15 @@
     "3-minute demo recording",
     "\"What I would change for a real customer\" note"
   ];
-  var TOTAL_WEEKS = 18;
+  var TOTAL_WEEKS = 21;
+  var SYLLABUS = [
+    ["AI Architect and FDE skills, with a roadmap", 1], ["Claude Code and the Agentic Development Lifecycle (ADLC)", 1],
+    ["Harness Engineering: LangChain, Deep Agents, Claude Agent SDK", 2], ["Choosing frontier, open-source and local LLMs", 2],
+    ["Evals and observability in Langfuse", 3], ["Long-term memory: Agentic RAG over MCP with vector stores", 3],
+    ["LangGraph durable state, crash recovery, human in the loop", 4], ["Agent swarms, LLM as a judge, recursive self-improvement", 4],
+    ["Security: prompt injection, the lethal trifecta, guardrails, AI gateways", 5], ["Data and integration architecture: context layer, MCP gateway", 5],
+    ["Deploy on AWS Bedrock AgentCore: Runtime, Gateway, Policy, Memory", 6], ["Leading client work: discovery, metrics, governance, responsible AI, handover", 6]
+  ];
 
   // ---------- state ----------
   function load() {
@@ -100,7 +108,7 @@
     var nextMod = MODS.filter(function (m) { return !modStats(m).gate; })[0];
     var root = h("div", {},
       h("h1", {}, "From backend engineer to Forward Deployed Engineer"),
-      h("p", { class: "lead" }, "Six modules over 16 weeks, with weeks 17 and 18 held for exam prep. Learn, note, recall, build, review, every week. Tick things off as you go and the bars fill in."),
+      h("p", { class: "lead" }, "Six modules covering the 12 course topics over 19 weeks, with weeks 20 and 21 held for exam prep. Learn, note, recall, build, review, every week. Tick things off as you go and the bars fill in."),
       h("div", { class: "card" },
         h("strong", {}, wk < 1 ? "Your plan starts on " + S.start + "." : wk > TOTAL_WEEKS ? "You are past week 18. Time to book the exam." : "This is week " + wk + " of " + TOTAL_WEEKS + "."),
         " ",
@@ -121,8 +129,15 @@
             h("span", {}, "Lab " + s.dod + "/" + DOD.length),
             s.gate ? h("span", { class: "pill ok" }, "Gate passed") : null));
       })),
+      h("h2", {}, "Course map"),
+      h("p", { class: "muted" }, "Every topic in the course syllabus and the module that covers it."),
+      h("table", {}, h("thead", {}, h("tr", {}, ["#", "Topic", "Module"].map(function (t) { return h("th", {}, t); }))),
+        h("tbody", {}, SYLLABUS.map(function (r, i) {
+          return h("tr", {}, h("td", {}, String(i + 1)), h("td", {}, r[0]), h("td", {}, h("a", { href: "#/module/" + r[1] }, "Module " + r[1])));
+        }))),
+      h("div", { class: "card" }, h("strong", {}, "Pacing. "), "The Udemy course is built as a 3-week sprint. If you can study full time, work through its sections in order and use these modules as the checklist, which takes roughly 5 to 6 weeks with the extra labs, exit tests and flashcards. At 8 to 10 hours a week, follow the 19-week plan below."),
       h("h2", {}, "Week tracker"),
-      h("p", { class: "muted" }, "Click a week when you have kept the rhythm. Week 3 is deliberately light, and weeks 17 and 18 are for exam prep."),
+      h("p", { class: "muted" }, "Click a week when you have kept the rhythm. Week 3 is deliberately light, and weeks 20 and 21 are for exam prep."),
       h("div", { class: "weeks" }, Array.apply(null, Array(TOTAL_WEEKS)).map(function (_, i) {
         var n = i + 1, mod = MODS.filter(function (m) { var r = m.weeks.match(/(\d+)-(\d+)/); return r && n >= +r[1] && n <= +r[2]; })[0];
         var b = h("button", { class: "wkb" + (S.weeks[n] ? " done" : "") + (n === wk ? " now" : ""), "aria-pressed": S.weeks[n] ? "true" : "false", onclick: function () {
@@ -131,7 +146,7 @@
         return b;
       })),
       h("div", { class: "card" }, h("strong", {}, "Credential checkpoint. "),
-        "Take the free Anthropic Academy certificates along the way. In weeks 17 and 18 sit one proctored exam: Claude Certified Architect: Foundations if you work at a Claude Partner Network organisation, otherwise the Databricks Generative AI Engineer Associate. Confirm fees and eligibility on each provider's page.")
+        "Finish the Udemy course for its certificate of completion, and take the free Anthropic Academy certificates along the way. In weeks 20 and 21 sit one proctored exam: Claude Certified Architect: Foundations if you work at a Claude Partner Network organisation, otherwise the Databricks Generative AI Engineer Associate. Confirm fees and eligibility on each provider's page.")
     );
     return root;
   }
@@ -180,6 +195,7 @@
       h("div", { class: "muted" }, h("a", { href: "#/" }, "Roadmap"), " / Module " + m.id),
       h("h1", {}, m.title),
       h("p", { class: "lead" }, m.weeks.replace("-", " to ") + ". By the end: " + m.outcome.charAt(0).toLowerCase() + m.outcome.slice(1)),
+      m.covers ? h("p", { class: "muted" }, "Covers " + m.covers + ".") : null,
       h("div", { class: "row", style: "justify-content:flex-start" },
         PDFS[m.id] ? h("a", { class: "btn", href: PDFS[m.id], download: true }, "Download PDF") : null,
         s.gate ? h("span", { class: "pill ok" }, "Gate passed") : h("span", { class: "pill" }, "Gate: " + s.solid + "/" + s.qn + " solid, need " + Math.ceil(0.8 * s.qn))),

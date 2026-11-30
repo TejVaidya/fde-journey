@@ -1,38 +1,42 @@
 ---
 id: 5
-title: Production and enterprise integration
-weeks: Weeks 12-14
-outcome: Deploy an LLM system into a customer-style AWS environment and pass the questions an IT and security team will ask.
-lab: Deploy the Module 3 agent on AWS with a queue, SSO or API-key auth, infrastructure as code, a monitoring dashboard and a spend alert. Write a runbook and a one-page data-flow diagram, then have a peer review them as if they were the customer's security team.
+title: Security and enterprise architecture
+weeks: Weeks 13-15
+covers: Topics 10 and 11: securing agents against prompt injection and the lethal trifecta; data and integration architecture with an enterprise context layer and MCP gateway
+outcome: Threat-model an agent, break the lethal trifecta by design, and draw the data and integration architecture an enterprise will approve.
+lab: Threat-model your Module 4 agent and mark which of the three trifecta legs it has. Remove or isolate at least one leg. Put an AI gateway and a policy check in front of the model and tools, then run 20 prompt-injection and exfiltration test cases and record which defence stopped each. Finish with an architecture diagram and design doc for an enterprise context layer and MCP gateway for a fictional customer.
 ---
 ## Core concepts
-- **Where the model runs:** The vendor API directly, or through a cloud service such as Amazon Bedrock when data must stay inside the customer's cloud account. Know the trade-offs in latency, features and approval effort.
-- **Async by default:** LLM calls take seconds. Use a queue and workers (Celery with Redis, or SQS), job status endpoints, and streaming to the UI.
-- **Rate limits and resilience:** Token-per-minute limits, backoff with jitter, circuit breakers, and a fallback model or degraded mode.
-- **Identity and access:** SSO (OIDC or SAML), per-user permissions carried through to retrieval and tools, and service roles with least privilege.
-- **Network and data:** VPC endpoints or private connectivity, encryption in transit and at rest, data residency, retention and deletion.
-- **Infrastructure as code and CI/CD:** Terraform or CDK, environments, secrets management, rollbacks.
-- **Monitoring and cost:** Dashboards for latency, error rate, tokens and spend, with alerts on spend spikes.
-- **Legacy integration:** REST, SOAP, database views, SFTP drops and CSV exports. Most customer systems are not clean APIs, and you adapt to them.
-- **Handover:** Runbook, architecture diagram, on-call notes and a training session for the customer's team.
+- **Prompt injection:** Instructions hidden in content the model reads, which it may follow as if they came from the user. The root problem is mixing trusted and untrusted content in one context.
+- **The lethal trifecta:** An agent that has access to private data, is exposed to untrusted content, and can communicate externally can be tricked into sending the data to an attacker. The reliable defence is to avoid having all three together.
+- **Breaking the trifecta:** Remove the external channel, run untrusted content in a separate agent with no private data or tools, or require human approval before anything leaves the system.
+- **Least privilege:** Give each tool its own narrow credential and scope. Never give one agent one broad key.
+- **Guardrails and policies:** Input and output checks, allow-lists of actions, and deterministic policy rules enforced outside the model so a clever prompt cannot talk its way past them.
+- **AI gateway:** A single layer in front of models that handles authentication, rate limits, cost budgets, logging, PII redaction, model routing and provider fallback.
+- **Enterprise context layer:** A governed layer that gives agents consistent business meaning and data: a catalogue, definitions, access rules and lineage, so agents do not guess what "active customer" means.
+- **MCP gateway:** A central entry point for MCP servers that handles authentication, tool allow-lists, per-user permissions, rate limits, audit logs and a registry of approved servers.
+- **Integration patterns:** APIs, events, change data capture, database views and file drops. Plan for legacy systems, data quality, and permissions that must follow the user through every hop.
 
 ## How it fails in production
-- Synchronous calls time out behind a load balancer.
-- A retry storm after a provider outage burns the rate limit.
-- The security review blocks launch because data flow was never documented.
-- A cost spike nobody sees until the invoice arrives.
-- The system works, but nobody at the customer can operate it.
+- An agent reads email or tickets, holds customer data, and can send messages, so one poisoned message exfiltrates records.
+- Defences written only as prompt text, which attackers bypass.
+- One broad service credential shared by every tool.
+- MCP servers installed from anywhere with no review or logging.
+- Agents querying raw tables and giving different answers to the same business question.
 
 ## Resources
-- AWS docs for Bedrock, SQS and VPC endpoints; your Solutions Architect course for networking and IAM.
-- Terraform or CDK getting-started guides; the Anthropic docs on rate limits and batch processing.
+- Udemy FDE course: the sections on responsible AI, security and guardrails, AI gateways and enterprise context layers.
+- The lethal trifecta for AI agents: https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/
+- OWASP Top 10 for LLM Applications.
+- Anthropic docs on mitigating prompt injection and jailbreaks.
+- Your Solutions Architect study for IAM, networking and data architecture.
 
 ## Lab
-Deploy the Module 3 agent on AWS with a queue, SSO or API-key auth, infrastructure as code, a monitoring dashboard and a spend alert. Write a runbook and a one-page data-flow diagram, then have a peer review them as if they were the customer's security team.
+Threat-model your Module 4 agent and mark which of the three trifecta legs it has. Remove or isolate at least one leg. Put an AI gateway and a policy check in front of the model and tools, then run 20 prompt-injection and exfiltration test cases and record which defence stopped each. Finish with an architecture diagram and design doc for an enterprise context layer and MCP gateway for a fictional customer.
 
 ## Exit self-test
-1. Why use a queue for LLM work, and what does the user see while they wait?
-2. A customer says data must not leave their AWS account. What are your options?
-3. How do per-user permissions travel from login to retrieval to tool calls?
-4. Describe your response to a two-hour provider outage.
-5. What goes in a handover pack so the customer can run this without you?
+1. Name the three legs of the lethal trifecta and give an example agent that has all three.
+2. Give three ways to break the trifecta without making the agent useless.
+3. Why must policy checks live outside the model?
+4. What does an AI gateway give a customer that direct API calls do not?
+5. Sketch an MCP gateway and enterprise context layer, and say how a user's permissions travel through them.

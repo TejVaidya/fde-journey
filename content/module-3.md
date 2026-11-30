@@ -1,38 +1,42 @@
 ---
 id: 3
-title: Agents, tool use and MCP
+title: Evals, observability and agentic memory
 weeks: Weeks 7-9
-outcome: Decide when a task needs an agent at all, design tools a model uses well, and build an MCP server with an agent on top.
-lab: A Python MCP server wrapping two systems plus an agent that uses it. Write actions need human approval, runs stop at a step budget, and every run produces a readable trace.
+covers: Topics 5 and 6: evals and observability in Langfuse; long-term memory with Agentic RAG over MCP and vector datastores
+outcome: Measure agents with evals and traces, let the numbers drive architecture decisions, and give agents long-term memory through retrieval tools exposed over MCP.
+lab: Instrument your Module 2 agent with Langfuse. Build a 50-case dataset, run experiments on at least two architecture options, and make one design decision from the results. Add a business-outcome metric to the dashboard. Then build an MCP server over pgvector that offers search, remember and forget tools, and let the agent decide when to retrieve.
 ---
 ## Core concepts
-- **Workflow or agent:** A workflow follows code paths you wrote; an agent decides its own next step. Start with the simplest thing that works and add autonomy only when the task needs it.
-- **Five workflow patterns:** Prompt chaining, routing, parallelisation, orchestrator-workers, evaluator-optimiser. Know one customer example for each.
-- **Agent loop:** Observe, decide, act, observe. Set a step limit, a token budget and a clear stop condition.
-- **Tool design:** Few tools with clear names. The description is a prompt, so write it like one. Return short results and error messages that tell the model what to try next.
-- **MCP:** A standard way to expose tools, resources and prompts to any compatible client. Know stdio versus HTTP transport, and when a plain function tool is enough.
-- **Frameworks:** Build the raw loop once, then use one framework (Claude Agent SDK or LangGraph) and know what the other gives you.
-- **Memory and state:** The context window, external stores, scratch files, and compaction when history grows.
-- **Human approval:** Put a gate in front of anything irreversible, such as payments, deletes and sent emails.
-- **Multi-agent:** Only for work that parallelises or needs separate contexts. It costs more and is harder to debug.
+- **Eval set:** 50 or more real cases with expected outcomes, split into easy, typical and nasty. Grow it from every production failure.
+- **Graders:** Code checks and exact match first, then an LLM judge for open-ended answers. Calibrate the judge against cases you graded by hand.
+- **Tracing in Langfuse:** Record each run as a trace with spans for model calls and tool calls, plus tokens, latency and cost. Traces show where an agent wasted steps or failed.
+- **Datasets and experiments:** Store test cases as a dataset, run each architecture or prompt version against it, and compare scores side by side before you decide.
+- **Evals drive architecture:** Use results to choose: single agent or workflow, which model per step, how many tools, whether retrieval helps. Record the decision and the numbers in a short decision log.
+- **Business outcomes:** Track what the customer cares about (minutes saved per case, cost per resolved ticket, error rate) next to technical scores, and report both.
+- **Agentic RAG:** The agent decides when to retrieve, what to ask for, and whether to retry with a better query, instead of a fixed retrieve-then-generate pipeline. Hybrid search and reranking still matter.
+- **Memory over MCP:** Expose search, remember and forget as MCP tools backed by a vector store such as pgvector, so any compatible agent can use the same memory.
+- **Memory design:** Separate short-term (the thread) from long-term (across threads). Scope memories per user or tenant, add timestamps and expiry, and let users view and delete what is stored.
 
 ## How it fails in production
-- Loops that never end, or spend the budget on one stuck step.
-- Wrong tool chosen once there are many similar tools.
-- Tool errors swallowed, so the agent carries on as if it worked.
-- Instructions hidden in a tool result or web page that the agent obeys (prompt injection).
-- Small mistakes that compound over twenty steps.
+- An eval set that is too clean, so scores look great and users still complain.
+- An LLM judge that rewards fluent wrong answers.
+- Traces that capture customer PII with no retention rule.
+- The agent retrieves on every turn, or never, because tool descriptions are vague.
+- Stale or wrong memories that the agent trusts, or memories leaking across users.
 
 ## Resources
-- Anthropic Academy: Introduction to MCP; MCP Advanced Topics; Introduction to Agent Skills; Claude Code in Action.
-- Anthropic's "Building effective agents" article; the DeepLearning.AI Agentic AI course; LangGraph docs.
+- Udemy FDE course: the sections on evals and observability, and on Agentic RAG and memory over MCP.
+- Langfuse docs: tracing, datasets, experiments and scores. https://langfuse.com/docs
+- Ragas docs for retrieval and faithfulness metrics; pgvector README.
+- Anthropic Academy: MCP: Advanced Topics.
+- Anthropic's contextual retrieval write-up.
 
 ## Lab
-A Python MCP server wrapping two systems (for example a mock ticketing API and a Postgres database) plus an agent that uses it. Write actions need human approval, runs stop at a step budget, and every run produces a readable trace.
+Instrument your Module 2 agent with Langfuse. Build a 50-case dataset, run experiments on at least two architecture options, and make one design decision from the results. Add a business-outcome metric to the dashboard. Then build an MCP server over pgvector that offers search, remember and forget tools, and let the agent decide when to retrieve.
 
 ## Exit self-test
-1. A customer wants "an agent" for invoice matching. How do you decide between a workflow and an agent?
-2. Why is an overlong tool list a problem, and what do you do about it?
-3. Where can prompt injection enter an agent, and which controls limit the damage?
-4. What does MCP give you over hand-written function tools, and what does it cost?
-5. How do you keep a thirty-step agent run from drifting off course?
+1. How do you check that an LLM judge can be trusted?
+2. Your change lifts the average score but breaks two important cases. What does your process do?
+3. Which business metric would you show a customer next to accuracy, and how do you measure it?
+4. How does agentic RAG differ from a fixed RAG pipeline, and when is the extra complexity worth it?
+5. How do you stop one user's memories reaching another, and let a user delete theirs?

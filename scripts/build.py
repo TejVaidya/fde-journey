@@ -37,6 +37,7 @@ def parse(path: Path) -> dict:
         "title": meta["title"],
         "weeks": meta["weeks"],
         "outcome": meta["outcome"],
+        "covers": meta.get("covers", ""),
         "lab": meta["lab"],
         "concepts": [],
         "failures": [],
@@ -88,7 +89,7 @@ def module_html(mod: dict) -> str:
         f"<!doctype html><html><head><meta charset='utf-8'><title>Module {n}: {html.escape(mod['title'])}</title><style>{CSS}</style></head><body>",
         f"<div class='kicker'>FDE Journey &middot; Module {n} of 6</div>",
         f"<h1>{html.escape(mod['title'])}</h1>",
-        f"<div class='weeks'>{html.escape(mod['weeks'])} &middot; about 8-10 hours a week</div>",
+        f"<div class='weeks'>{html.escape(mod['weeks'])} &middot; about 8-10 hours a week<br>Covers {html.escape(mod['covers'])}</div>",
         f"<div class='outcome'><strong>By the end:</strong> {inline(mod['outcome'])}</div>",
         "<h2>Core concepts</h2><ul>",
     ]

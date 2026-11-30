@@ -1,40 +1,43 @@
 ---
 id: 2
-title: RAG and data
+title: Agent harnesses and choosing models
 weeks: Weeks 4-6
-outcome: Build a retrieval system whose answers are cited and measurably correct, and show a customer the numbers that prove it.
-lab: Pick a document domain you understand. Compare vectors only, hybrid, and hybrid plus rerank in a README table. Add citations and a "not found" path.
+covers: Topics 3 and 4: Harness Engineering with LangChain, Deep Agents and the Claude Agent SDK; choosing frontier, open-source and local LLMs
+outcome: Design the harness around a model on purpose, build the same agent in three frameworks, and choose a model for a customer using evidence on intelligence, speed, cost and privacy.
+lab: Build one task agent three ways: a raw loop with the Claude Agent SDK, LangChain create_agent, and Deep Agents. Compare them in a table (lines of code, control, debugging, context handling, human approval). Then run a model bake-off on 30 real cases across a frontier model, an open-weight model and a local model, measuring accuracy, latency, cost per 1,000 tasks and privacy fit.
 ---
 ## Core concepts
-- **Pipeline:** Parse, chunk, embed, index, retrieve, rerank, generate with citations.
-- **Parsing:** PDFs, tables and scans are where quality is won or lost. Inspect what the parser actually outputs.
-- **Chunking:** Split by structure (headings, clauses) rather than fixed size, and keep metadata such as document, section, page and date.
-- **Embeddings:** Similarity is not relevance. Changing the embedding model means re-embedding everything.
-- **Hybrid search:** Combine keyword search (BM25) with vectors using reciprocal rank fusion. Keywords win on IDs, codes and names.
-- **Reranking:** Retrieve about 50 candidates, then rerank to the best 5 with a cross-encoder or an LLM.
-- **pgvector:** HNSW versus IVFFlat indexes, metadata filters, and when a dedicated vector database is justified.
-- **Query rewriting and contextual chunks:** Rewrite vague questions, and prepend a short context line to each chunk before embedding.
-- **Grounded generation:** Require citations, and let the model answer "not found" when the sources do not say.
-- **Access control:** Filter retrieval by what the asking user may see, before the model reads anything.
+- **Agent = model + harness:** The harness is everything except the model: the loop, tools, context handling, safety controls, orchestration and extension points. Harness engineering is designing and improving that runtime.
+- **Workflow or agent:** A workflow follows code paths you wrote; an agent decides its own next step. Start simple and add autonomy only when the task needs it. Know the five patterns: prompt chaining, routing, parallelisation, orchestrator-workers, evaluator-optimiser.
+- **Tool design:** Few tools with clear names. The description is a prompt. Return short results and error messages that tell the model what to try next.
+- **Frameworks, runtimes and harnesses:** LangChain gives building blocks and a minimal create_agent harness. LangGraph is the graph runtime underneath. Deep Agents is an opinionated harness on top, bundling planning, a virtual filesystem, subagents and memory.
+- **Deep Agents capabilities:** A planning tool, a virtual filesystem for offloading context, subagents for context isolation, long-term memory across threads, skills and human-in-the-loop approval.
+- **Claude Agent SDK:** Anthropic's harness, the same loop, tools and context handling that power Claude Code, available as a library. Know how it differs from Deep Agents in control, built-ins and model choice.
+- **Context management:** Offload large tool results to files, summarise old turns, keep a stable prefix for caching, and give subagents their own clean context.
+- **Choosing a model:** Compare frontier, open-weight and local models on four axes: intelligence on your task, speed, token cost, and privacy or data-residency needs. Test on your own cases, not leaderboards.
+- **Routing and fallbacks:** Send easy steps to small cheap models and hard steps to frontier models, and keep a fallback when a provider is down. Watch licence terms and hosting cost for open-weight models.
+- **Free and local options:** Every lab can run at no cost. Use free tiers, open-weight models, and local inference with Ollama or vLLM, and swap in a paid frontier model only where the bake-off shows it is needed.
 
 ## How it fails in production
-- A chunk boundary splits a clause, so the answer is only half there.
-- A stale index serves last quarter's policy.
-- The model answers confidently from text that is only loosely related.
-- Another user's document leaks through a missing permission filter.
-- Tables become word soup after parsing.
+- Too many similar tools, so the agent picks the wrong one.
+- Tool errors swallowed, so the agent carries on as if it worked.
+- A big framework hides the loop, and nobody on the team can debug it.
+- A model chosen from a benchmark that does not match the customer's documents.
+- A local model that is cheap per token but too slow or too weak for the real task.
 
 ## Resources
-- Anthropic API course, RAG section; Anthropic's contextual retrieval write-up.
-- DeepLearning.AI RAG course; pgvector README; Ragas docs for metric definitions.
-- Measure before you tune: build a 40+ question eval set first, then track recall@5, MRR, faithfulness and answer correctness.
+- Udemy FDE course: the sections on harness engineering, the Claude Agent SDK, LangChain Deep Agents, and local inference and free models.
+- Deep Agents overview: https://docs.langchain.com/oss/python/deepagents/overview
+- Anthropic's "Building effective agents" article and the Claude Agent SDK docs.
+- Anthropic Academy: Introduction to MCP; Introduction to Agent Skills.
+- Ollama or vLLM docs for running open-weight models locally.
 
 ## Lab
-Pick a document domain you understand (insurance or reinsurance wordings are a good public-document choice). Compare three setups in a README table: vectors only, hybrid, hybrid plus rerank. Add citations and a "not found" path.
+Build one task agent three ways: a raw loop with the Claude Agent SDK, LangChain create_agent, and Deep Agents. Compare them in a table (lines of code, control, debugging, context handling, human approval). Then run a model bake-off on 30 real cases across a frontier model, an open-weight model and a local model, measuring accuracy, latency, cost per 1,000 tasks and privacy fit.
 
 ## Exit self-test
-1. Why can a RAG system score well on faithfulness yet still give wrong answers?
-2. When does BM25 beat embeddings, and how do you combine them?
-3. How do you enforce per-user document permissions in retrieval?
-4. You change the embedding model. What must happen next, and what do you check?
-5. When would you skip RAG and put the whole document in the context window?
+1. Explain "agent = model + harness" and name five parts of a harness.
+2. A customer wants "an agent" for invoice matching. How do you decide between a workflow and an agent?
+3. When would you pick Deep Agents over plain LangChain or the Claude Agent SDK, and when not?
+4. A bank says documents cannot leave its network. Which model options remain, and what do you test first?
+5. How do you present a model choice to a customer so it survives their questions on cost and quality?

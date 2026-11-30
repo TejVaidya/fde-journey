@@ -1,37 +1,42 @@
 ---
 id: 4
-title: Evals, reliability and security
-weeks: Weeks 10-11
-outcome: Prove that a system works, catch regressions before a customer does, and explain its security posture to an IT reviewer.
-lab: Add to your Module 2 and 3 labs a 50-case eval harness run in CI, tracing, a cost report, and ten prompt-injection test cases with the defences that stop them. Write a one-page threat model.
+title: Production workflows and scaling
+weeks: Weeks 10-12
+covers: Topics 7 and 8: production LangGraph workflows with durable state, crash recovery and human in the loop; agent swarms, LLM as a judge and recursive self-improvement
+outcome: Build agent workflows that survive crashes and wait for humans, then scale and improve them safely with multiple agents, judges and eval-gated self-improvement.
+lab: Build a LangGraph workflow with a Postgres checkpointer and an approval step using interrupt. Prove recovery by killing the process mid-run and resuming from the same thread. Then add an orchestrator with three worker agents, an LLM judge scoring outputs, and a loop that proposes prompt improvements and accepts them only when a held-out eval set improves.
 ---
 ## Core concepts
-- **Eval set:** 50 or more real cases with expected outcomes, split into easy, typical and nasty. Grow it from every production failure.
-- **Graders:** Exact match and code checks first, then an LLM judge for open-ended answers. Calibrate the judge against 20 cases you graded by hand, and watch for bias toward long answers.
-- **Regression gate:** Run the eval in CI on every prompt, model or retrieval change, and block merges that drop the score.
-- **Observability:** Trace every run (inputs, tool calls, latency, tokens, cost) with a tool such as Langfuse or LangSmith, or your own structured logs.
-- **Reliability patterns:** Timeouts, retries with backoff, idempotency keys, fallbacks to a simpler model or path, and a graceful "I cannot do that" answer.
-- **Security basics:** Prompt injection, data exfiltration through tool output, least-privilege credentials per tool, secrets handling, PII redaction, audit logs.
-- **Guardrails:** Input and output checks, allow-lists for actions, and human review for high-risk steps.
-- **Cost control:** Per-run and per-customer budgets, caching, and model routing.
+- **Graph state:** A LangGraph workflow is nodes that read and update a shared state, joined by edges. Keep state small, typed and serialisable.
+- **Checkpointers and threads:** Compile the graph with a checkpointer and give each run a thread_id. State is saved at each step, so a run can resume from its last checkpoint after a crash.
+- **Durability modes:** Choose how often state is saved. Saving more often is safer and slower. Pick per workflow and test the crash case.
+- **Human in the loop with interrupt:** interrupt pauses the graph and saves state, and Command(resume=...) continues with the human's answer. Use it for approvals, edits and missing information.
+- **Resume semantics:** On resume the node restarts from its beginning. Put side effects after the interrupt or make them idempotent, and avoid non-deterministic loops around interrupts.
+- **Checkpointer versus store:** A checkpointer holds one thread's state. A store holds information across threads. Use a durable database in production, not in-memory saving.
+- **Agent teams, swarms and fleets:** A team is a few specialised agents on one task. A swarm is an orchestrator splitting work across many parallel workers with separate contexts, good for breadth (research, many documents) and not for tasks one agent handles well. A fleet is many deployed agents managed together, with versioning, monitoring and cost limits.
+- **LLM as a judge:** A model scores outputs against a rubric. Calibrate it against human grades, randomise answer order, and watch for bias toward long answers or its own style.
+- **Recursive self-improvement:** Let the system propose changes to prompts, tools or harness, and accept a change only if it improves a held-out eval set with no regression. A human approves anything that touches production.
 
 ## How it fails in production
-- The eval set is too clean, so scores look great and users still complain.
-- An LLM judge rewards fluent wrong answers.
-- A small prompt tweak breaks an edge case nobody tested.
-- The agent holds one broad credential, so a single injection reaches everything.
-- Logs capture customer PII with no retention rule.
+- Non-idempotent side effects (a payment, an email) repeated after a resume.
+- State that grows until checkpoints are slow or too large.
+- In-memory checkpointing that loses everything in a real crash.
+- A swarm that multiplies cost and noise without improving results.
+- Self-improvement that overfits the eval set, or a judge that the improvement loop learns to game.
 
 ## Resources
-- Anthropic docs on evaluations and on mitigating jailbreaks and prompt injection.
-- OWASP Top 10 for LLM Applications; Ragas and Langfuse docs.
+- Udemy FDE course: the sections on durable state and human in the loop with LangGraph, agent teams, swarms and fleets, and recursive self-improvement.
+- LangGraph durable execution: https://docs.langchain.com/oss/python/langgraph/durable-execution
+- LangGraph interrupts: https://docs.langchain.com/oss/python/langgraph/interrupts
+- Anthropic's article on how its multi-agent research system was built.
+- DeepLearning.AI courses on LangGraph and agentic workflows.
 
 ## Lab
-Add to your Module 2 and 3 labs a 50-case eval harness run in CI, tracing, a cost report, and ten prompt-injection test cases with the defences that stop them. Write a one-page threat model.
+Build a LangGraph workflow with a Postgres checkpointer and an approval step using interrupt. Prove recovery by killing the process mid-run and resuming from the same thread. Then add an orchestrator with three worker agents, an LLM judge scoring outputs, and a loop that proposes prompt improvements and accepts them only when a held-out eval set improves.
 
 ## Exit self-test
-1. How do you check that an LLM judge can be trusted?
-2. Your prompt change lifts the average score but breaks two important cases. What does your process do?
-3. Walk through one prompt-injection attack on your agent and the layered defences.
-4. Which credentials should each tool hold, and why?
-5. What do you log, and what must you never log?
+1. What exactly is saved at a checkpoint, and what do you need to resume a run?
+2. A node sends an email and then calls interrupt. What goes wrong on resume, and how do you fix it?
+3. When is a swarm better than one agent, and what extra do you need to run a fleet of agents?
+4. How do you reduce bias in an LLM judge?
+5. What safeguards stop a self-improvement loop from degrading the system?
