@@ -195,7 +195,7 @@
     return h("div", {},
       h("h1", {}, wk < 1 ? "Your plan starts on " + S.start : wk > TOTAL_WEEKS ? "Plan complete. Book the exam." : "Week " + wk + " of " + TOTAL_WEEKS),
       h("p", { class: "lead" }, "Here is what to do today."),
-      !BASICS.every(function (l) { return S.basics[l.id]; }) ? h("div", { class: "card start" }, h("strong", {}, "New to this? "), "Study the basics in depth first: eight plain-language lessons, one per sitting. ",
+      !BASICS.every(function (l) { return S.basics[l.id]; }) ? h("div", { class: "card start" }, h("strong", {}, "New to this? "), "Study the basics in depth first: nine plain-language lessons, one per sitting. ",
         h("a", { class: "btn primary", href: "#/basics" }, "Learn the basics")) : null,
       h("div", { class: "stats" }, stat(due, "cards due"), stat(streak(), "day streak"), stat(reviewedToday, "reviewed today"), stat(mastered, "cards mastered"), stat(pct(overall()) + "%", "overall")),
       h("div", { class: "card" }, h("h3", {}, "1. Daily review (10 to 15 minutes)"),
@@ -226,7 +226,7 @@
     var next = BASICS.filter(function (l) { return !S.basics[l.id]; })[0];
     return h("div", {},
       h("h1", {}, "Learn the basics"),
-      h("p", { class: "lead" }, "Eight short lessons that build one idea on top of the next, from what an LLM is to shipping an agent. No prior AI knowledge needed. Do one lesson per sitting, in order."),
+      h("p", { class: "lead" }, "Nine short lessons that build one idea on top of the next, from what an LLM is to shipping an agent. No prior AI knowledge needed. Do one lesson per sitting, in order."),
       h("div", { class: "card" }, h("strong", {}, done + " of " + BASICS.length + " lessons done. "),
         next ? h("a", { class: "btn primary", href: "#/basics/" + next.id }, done ? "Continue: " + next.title : "Start lesson 1") : "All basics finished. Move on to Module 1."),
       BASICS.map(function (l) {
@@ -235,6 +235,7 @@
           h("h3", {}, (S.basics[l.id] ? "✓ " : "") + l.title),
           h("p", {}, l.summary));
       }),
+      h("div", { class: "row", style: "justify-content:flex-start" }, h("a", { class: "btn", href: "pdf/basics-lessons.pdf", download: true }, "Download all lessons as PDF")),
       h("p", { class: "muted" }, "Each lesson ends with questions to answer out loud. When you can, tick the lesson as done."));
   }
 
@@ -255,6 +256,7 @@
       h("div", { class: "muted" }, h("a", { href: "#/basics" }, "Basics"), " / Lesson " + l.id + " of " + BASICS.length),
       h("h1", {}, l.title),
       h("p", { class: "lead" }, l.summary + " About " + l.minutes + " minutes."),
+      l.pdf ? h("div", { class: "row", style: "justify-content:flex-start" }, h("a", { class: "btn", href: l.pdf, download: true }, "Download these notes as PDF")) : null,
       blocks,
       h("h2", {}, "Check yourself"),
       h("p", { class: "muted" }, "Answer each one out loud first, then open it to compare."),

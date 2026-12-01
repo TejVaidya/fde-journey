@@ -269,5 +269,47 @@ window.BASICS = [
       { q: "How do you stop a runaway agent from running up a bill?", a: "Set limits on steps, tokens and time per task, enforce per-user budgets and rate limits, and alert on spend." },
       { q: "What does a managed platform such as AgentCore take off your hands?", a: "Scaling and isolation of agent runtimes, plus identity, tool gateway, policy and memory services, so you do not build them yourself." }
     ]
+  },
+  {
+    id: 9, title: "LangChain and LangGraph in simple terms", minutes: 45, next: "Module 2 and Module 4", pdf: "pdf/langchain-langgraph-notes.pdf",
+    summary: "What each one is, how they fit together, and the handful of ideas (state, checkpoints, thread IDs, interrupts) that matter most.",
+    blocks: [
+      { p: "Think of a toolkit sitting on top of an engine. LangChain is the toolkit: give it a model, some tools and instructions and you get a working agent quickly. LangGraph is the engine underneath: you describe a workflow as a graph, and it runs that graph while saving progress. In LangChain 1.0 the standard agent builder, create_agent, runs on LangGraph, so you start high-level and drop down only when you need more control. Both reached version 1.0 in October 2025." },
+      { h: "LangChain: the quick-start toolkit" },
+      { list: [
+        "create_agent is the standard way to build an agent. Pass a model, a list of tools and a system prompt, then call invoke with your messages. It replaces the older create_react_agent, so be wary of tutorials that still use that.",
+        "Middleware lets you customise behaviour without rewriting the agent. Prebuilt ones cover PII handling, summarising long histories and human-in-the-loop approval. It works like middleware around each step in a web framework.",
+        "Persistence and streaming come built in, because the agent runs on LangGraph underneath. You do not need to learn LangGraph to get them.",
+        "Deep Agents sit one level higher: planning, a file-like workspace and subagents, built on LangChain agents. You will meet them in Module 2."
+      ] },
+      { code: "from langchain.agents import create_agent\n\ndef get_weather(city: str) -> str:\n    \"\"\"Get weather for a given city.\"\"\"\n    return f\"It is always sunny in {city}!\"\n\nagent = create_agent(\n    model=\"<provider:model-name>\",     # pick any supported model\n    tools=[get_weather],\n    system_prompt=\"Help the user with the weather.\",\n)\nresult = agent.invoke({\"messages\": [{\"role\": \"user\", \"content\": \"Weather in Pune?\"}]})" },
+      { h: "LangGraph: the workflow engine" },
+      { list: [
+        "State: one shared object (often a list of messages plus your own fields) that every step reads and updates.",
+        "Nodes are functions that take the state and return updates. Edges say what runs next, and conditional edges let the program choose a path, such as loop back, branch or stop.",
+        "Checkpointer: saves the state after each step. It enables human-in-the-loop, time-travel debugging, fault-tolerant runs and conversational memory. A resumed run does not repeat steps that already succeeded.",
+        "thread_id: the key for one run's saved state, like a primary key. Without it nothing can be saved or resumed. The same ID continues the old run; a new ID starts a fresh one.",
+        "interrupt: pauses the graph at that exact point, saves state and waits as long as needed. Resume with Command(resume=...) using the same thread_id; the resume value becomes what interrupt returned.",
+        "Checkpointer versus store: a checkpointer holds the current thread (short-term memory); a store holds durable information across threads (long-term memory). Most apps use both."
+      ] },
+      { code: "from langgraph.graph import StateGraph, START, END\nfrom langgraph.checkpoint.memory import InMemorySaver   # use a database saver in production\nfrom langgraph.types import interrupt, Command\n\ndef draft(state): ...                    # write the email\ndef approve(state):                      # pause for a human\n    ok = interrupt({\"send_this\": state[\"draft\"]})\n    return {\"approved\": ok}\ndef send(state): ...                     # only after approval\n\ng = StateGraph(dict)\ng.add_node(\"draft\", draft); g.add_node(\"approve\", approve); g.add_node(\"send\", send)\ng.add_edge(START, \"draft\"); g.add_edge(\"draft\", \"approve\")\ng.add_edge(\"approve\", \"send\"); g.add_edge(\"send\", END)   # real code would branch on `approved`\napp = g.compile(checkpointer=InMemorySaver())\n\ncfg = {\"configurable\": {\"thread_id\": \"refund-123\"}}\napp.invoke({\"task\": \"refund order 123\"}, cfg)   # runs, then pauses at the interrupt\napp.invoke(Command(resume=True), cfg)           # later: same thread_id continues" },
+      { h: "Which one should I use?" },
+      { list: [
+        "A normal tool-using agent, fast: LangChain create_agent.",
+        "Guardrails, summarising, approvals on top of that agent: LangChain middleware.",
+        "Custom branching, multi-step workflows, crash recovery or long pauses: LangGraph.",
+        "Planning, subagents and a file-like workspace for bigger tasks: Deep Agents."
+      ] },
+      { tip: "Everything here is the agent loop from lesson 3 plus the state-saving from lesson 5. If you can explain those two lessons, you already understand what these frameworks are doing for you." },
+      { fail: "Production failures to expect: an in-memory checkpointer that loses every pending approval on restart (use a database-backed one); a non-deterministic loop wrapped around interrupt (use a conditional edge instead); a Postgres thread_id longer than its column; and resumed steps that repeat a side effect because it was not idempotent." },
+      { p: "Details change between releases, so confirm exact parameter names in the official LangChain and LangGraph documentation (docs.langchain.com) when you write real code." }
+    ],
+    check: [
+      { q: "In one sentence each, what is LangChain and what is LangGraph?", a: "LangChain is the quick-start toolkit for building agents (create_agent plus middleware). LangGraph is the lower-level engine that runs a graph of steps with shared state and saved progress. create_agent runs on LangGraph." },
+      { q: "What do a checkpointer and a thread_id do together?", a: "The checkpointer saves state after each step; the thread_id is the key that says which saved run to store or load. Together they enable resume after a crash or pause." },
+      { q: "How does a human-approval pause work, and what must match on resume?", a: "interrupt pauses the graph and saves state. You resume with Command(resume=value) and the same thread_id; the value becomes interrupt's return value." },
+      { q: "Why must steps in a resumable workflow be idempotent?", a: "A resumed run can repeat the last step, so side effects such as emails or payments need unique keys to avoid duplicates." },
+      { q: "When would you drop from create_agent down to LangGraph?", a: "When you need custom branching or orchestration, long-running work with crash recovery, or pauses that wait for people." }
+    ]
   }
 ];
