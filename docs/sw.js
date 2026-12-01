@@ -1,6 +1,6 @@
 // Offline support. Network first, so updates always show up immediately;
 // the cache is used only when the network is unavailable.
-var CACHE = "fde-journey-v4";
+var CACHE = "fde-journey-v5";
 var CORE = ["./", "index.html", "style.css", "app.js", "data.js", "basics.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(CORE); }).then(function () { return self.skipWaiting(); }));

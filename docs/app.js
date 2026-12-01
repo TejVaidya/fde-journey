@@ -30,7 +30,7 @@
   }
   function blank() {
     return { start: "2026-12-01", checks: {}, answers: {}, cards: {}, weeks: {}, reviews: [],
-      notes: {}, flags: {}, custom: [], log: {}, basics: {} };
+      notes: {}, flags: {}, custom: [], log: {}, basics: {}, quick: [] };
   }
   var S = load();
   var memoryOnly = false;
@@ -271,21 +271,130 @@
       h("p", { class: "muted" }, "Where this goes next: " + l.next + " of the course."));
   }
 
-  function viewMyNotes() {
+  // ---------- file storage (IndexedDB, on this device only) ----------
+  var DBNAME = "fde-journey-files", dbp = null;
+  function hasDB() { try { return !!window.indexedDB; } catch (e) { return false; } }
+  function db() {
+    if (!dbp) dbp = new Promise(function (res, rej) {
+      var r = indexedDB.open(DBNAME, 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore("files", { keyPath: "id" }); };
+      r.onsuccess = function () { res(r.result); };
+      r.onerror = function () { rej(r.error); };
+    });
+    return dbp;
+  }
+  function tx(mode, fn) {
+    return db().then(function (d) {
+      return new Promise(function (res, rej) {
+        var t = d.transaction("files", mode), st = t.objectStore("files"), out = fn(st);
+        t.oncomplete = function () { res(out && out.result !== undefined ? out.result : undefined); };
+        t.onerror = t.onabort = function () { rej(t.error || new Error("storage failed")); };
+      });
+    });
+  }
+  function filePut(rec) { return tx("readwrite", function (s) { return s.put(rec); }); }
+  function fileAll() { return tx("readonly", function (s) { return s.getAll(); }); }
+  function fileDel(id) { return tx("readwrite", function (s) { return s.delete(id); }); }
+  function fileGet(id) { return tx("readonly", function (s) { return s.get(id); }); }
+  function fmtSize(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB"; }
+  function extOf(name) { var m = /\.([a-z0-9]+)$/i.exec(name); return m ? m[1].toUpperCase() : "FILE"; }
+
+  var BUILTIN_PDFS = function () {
+    var rows = MODS.map(function (m) { return PDFS[m.id] ? { title: "Module " + m.id + ": " + m.title, sub: m.weeks.replace("-", " to "), href: PDFS[m.id] } : null; }).filter(Boolean);
+    if (PDFS.guide) rows.push({ title: "Revision guide: background and the 12 topics", sub: "About 10 pages", href: PDFS.guide });
+    rows.push({ title: "The basics: all nine lessons", sub: "About 20 pages", href: "pdf/basics-lessons.pdf" });
+    rows.push({ title: "LangChain and LangGraph notes", sub: "3 pages, with sources", href: "pdf/langchain-langgraph-notes.pdf" });
+    return rows;
+  };
+
+  function viewNotes() {
+    var status = h("p", { class: "muted", role: "status" }, "");
+    // --- 1. built-in PDFs ---
+    var pdfs = h("div", { class: "grid" }, BUILTIN_PDFS().map(function (p) {
+      return h("div", { class: "card" }, h("strong", {}, p.title), h("div", { class: "muted" }, p.sub),
+        h("div", { class: "row", style: "justify-content:flex-start" },
+          h("a", { class: "btn", href: p.href, target: "_blank", rel: "noopener" }, "Open"),
+          h("a", { class: "btn", href: p.href, download: true }, "Download")));
+    }));
+
+    // --- 2. my files (any format) ---
+    var fileList = h("div", {});
+    var fileIn = h("input", { type: "file", multiple: true, "aria-label": "Add files" });
+    function drawFiles() {
+      if (!hasDB()) { fileList.replaceChildren(h("p", { class: "muted" }, "This browser does not allow file storage here, so uploads are unavailable. Quick notes and links below still work.")); return; }
+      fileAll().then(function (rows) {
+        rows.sort(function (x, y) { return y.added - x.added; });
+        fileList.replaceChildren(h("div", {}, rows.length ? rows.map(function (f) {
+          return h("div", { class: "card file" },
+            h("div", {}, h("span", { class: "pill" }, extOf(f.name)), " ", h("strong", {}, f.name), " ", h("span", { class: "muted" }, fmtSize(f.size) + " · added " + new Date(f.added).toISOString().slice(0, 10))),
+            h("div", { class: "row", style: "justify-content:flex-start" },
+              h("button", { onclick: function () {
+                fileGet(f.id).then(function (r) { var u = URL.createObjectURL(r.blob); window.open(u, "_blank"); }, function () { status.textContent = "Could not open that file."; });
+              } }, "Open"),
+              h("button", { onclick: function () {
+                fileGet(f.id).then(function (r) {
+                  var a = h("a", { href: URL.createObjectURL(r.blob), download: f.name }); document.body.appendChild(a); a.click(); a.remove();
+                }, function () { status.textContent = "Could not download that file."; });
+              } }, "Download"),
+              h("button", { class: "bad", onclick: function () { fileDel(f.id).then(drawFiles, function () { status.textContent = "Could not delete that file."; }); } }, "Delete")));
+        }) : h("p", { class: "muted" }, "No files yet. Add PDFs, Word files, images, slides, anything.")));
+      }, function () { fileList.replaceChildren(h("p", { class: "muted" }, "Could not read stored files in this browser.")); });
+    }
+    fileIn.addEventListener("change", function () {
+      var files = Array.prototype.slice.call(fileIn.files || []);
+      if (!files.length) return;
+      status.textContent = "Saving " + files.length + (files.length === 1 ? " file" : " files") + "…";
+      Promise.all(files.map(function (f) {
+        return filePut({ id: "f" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: f.name, type: f.type, size: f.size, added: Date.now(), blob: f });
+      })).then(function () {
+        status.textContent = "Saved. Files stay on this device only.";
+        try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* optional */ }
+        fileIn.value = ""; drawFiles();
+      }, function () { status.textContent = "Could not save. The browser may be out of storage space."; });
+    });
+
+    // --- 3. quick notes and links ---
+    var qt = h("input", { type: "text", "aria-label": "Note title", placeholder: "Title (optional)" });
+    var qb = h("textarea", { "aria-label": "Note text or link", placeholder: "Write a note, or paste a link. Links become clickable." });
+    function quickCards() {
+      return S.quick.map(function (n) {
+        return h("div", { class: "card" },
+          n.title ? h("strong", {}, n.title) : null,
+          h("p", { style: "white-space:pre-wrap;margin:6px 0" }, rich(n.text)),
+          h("div", { class: "muted" }, n.date),
+          h("button", { onclick: function () { S.quick = S.quick.filter(function (x) { return x.id !== n.id; }); save(); render(true); } }, "Delete"));
+      });
+    }
+
+    // --- 4. concept notes ---
     var items = [];
     MODS.forEach(function (m) {
       m.concepts.forEach(function (c, i) { var k = "m" + m.id + ".c" + i; if (S.notes[k]) items.push({ mod: m, label: c.term, text: S.notes[k] }); });
       if (S.notes["m" + m.id + ".free"]) items.push({ mod: m, label: "Module notes", text: S.notes["m" + m.id + ".free"] });
     });
-    var status = h("p", { class: "muted", role: "status" }, "");
+    var copyMsg = h("span", { class: "muted", role: "status" }, "");
+    drawFiles();
     return h("div", {},
-      h("h1", {}, "My notes"),
-      h("p", { class: "lead" }, "Everything you wrote under the concepts, in one place. Add notes from any module's Notes tab."),
+      h("h1", {}, "Notes"),
+      h("p", { class: "lead" }, "Everything to read and keep in one place: the study PDFs, your own files in any format, quick notes and links, and the notes you wrote under concepts."),
+      h("h2", {}, "Study PDFs"), pdfs,
+      h("h2", {}, "My files"),
+      h("p", { class: "muted" }, "Add any file: PDFs, Word or slide files, images, text. They are stored in this browser on this device only, and are not part of the Data backup, so keep your originals."),
+      fileIn, status, fileList,
+      h("h2", {}, "Quick notes and links"),
+      h("div", { class: "card" }, qt, h("div", { style: "margin-top:8px" }, qb),
+        h("div", { class: "row", style: "justify-content:flex-start" }, h("button", { class: "primary", onclick: function () {
+          if (!qb.value.trim() && !qt.value.trim()) return;
+          S.quick.unshift({ id: "n" + Date.now().toString(36), title: qt.value.trim(), text: qb.value.trim(), date: today() }); save(); render(true);
+        } }, "Save note"))),
+      quickCards(),
+      h("h2", {}, "Notes under concepts"),
+      h("p", { class: "muted" }, "Written in each module's Notes tab, under the concept."),
       items.length ? h("div", { class: "row", style: "justify-content:flex-start" }, h("button", { onclick: function () {
         var text = items.map(function (x) { return "# Module " + x.mod.id + ": " + x.label + "\n" + x.text; }).join("\n\n");
-        try { navigator.clipboard.writeText(text).then(function () { status.textContent = "All notes copied as text."; }, function () { status.textContent = "Copy was blocked here."; }); }
-        catch (e) { status.textContent = "Copy was blocked here."; }
-      } }, "Copy all notes"), status) : h("div", { class: "card" }, "No notes yet. Open a module's Notes tab and use Add my note under any concept."),
+        try { navigator.clipboard.writeText(text).then(function () { copyMsg.textContent = "Copied as text."; }, function () { copyMsg.textContent = "Copy was blocked here."; }); }
+        catch (e) { copyMsg.textContent = "Copy was blocked here."; }
+      } }, "Copy all as text"), copyMsg) : h("div", { class: "card" }, "None yet. Open a module's Notes tab and use Add my note under any concept."),
       items.map(function (x) {
         return h("div", { class: "card" }, h("div", { class: "muted" }, h("a", { href: "#/module/" + x.mod.id + "/notes" }, "Module " + x.mod.id), " / " + x.label), h("p", { style: "white-space:pre-wrap;margin:6px 0 0" }, x.text));
       }));
@@ -312,6 +421,7 @@
     Object.keys(S.notes).forEach(function (k) {
       var mm = k.match(/^m(\d+)\./); if (mm) ix.push({ kind: "My note", where: "Module " + mm[1], title: "", text: S.notes[k], href: "#/module/" + mm[1] + "/notes" });
     });
+    (S.quick || []).forEach(function (n) { ix.push({ kind: "Quick note", where: n.date, title: n.title, text: n.text, href: "#/notes" }); });
     (S.custom || []).forEach(function (c) { ix.push({ kind: "My card", where: "Module " + c.mod, title: c.front, text: c.back, href: "#/module/" + c.mod + "/cards" }); });
     return ix;
   }
@@ -647,7 +757,7 @@
       ),
       h("div", { class: "card" }, h("h3", {}, "Plan start date"), h("p", { class: "muted" }, "Sets which week is highlighted on the roadmap."), d),
       h("div", { class: "card" }, h("h3", {}, "Backup"),
-        h("p", { class: "muted" }, "Progress lives in this browser. Keep a copy, or move it to another device."),
+        h("p", { class: "muted" }, "Progress, notes and quick notes live in this browser. Keep a copy, or move them to another device. Files you added on the Notes page are not included, so keep your originals."),
         h("div", { class: "row", style: "justify-content:flex-start" },
           h("button", { onclick: function () {
             var text = JSON.stringify(S, null, 1);
@@ -673,7 +783,7 @@
     if (r === "today") view = viewToday();
     else if (r === "roadmap") view = viewHome();
     else if (r === "basics") view = parts[1] ? viewLesson(+parts[1]) : viewBasics();
-    else if (r === "notes") view = viewMyNotes();
+    else if (r === "notes") view = viewNotes();
     else if (r === "search") view = viewSearch(parts[1] ? decodeURIComponent(parts.slice(1).join("/")) : "");
     else if (r === "module") view = viewModule(+parts[1], parts[2]);
     else if (r === "system") view = viewSystem();
